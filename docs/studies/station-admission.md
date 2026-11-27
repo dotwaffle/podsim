@@ -247,6 +247,40 @@ The city mean was 316.8 s in the morning and 176.0 s in the evening.
 All three layouts completed all 1,797 trips in each band.
 The mean of the three seed p95 waits was 1,064.0 s in the morning and 463.4 s in the evening on all layouts.
 
+### Northolt
+
+Northolt was the next three-berth station in the six-band demand ranking.
+Its boardings plus alightings peaked in the morning at 0.97% of all network trips in that band.
+The control was the local `london-full` default at `cb391dea`.
+Moving the core 10 m toward the junction reduced the full-site rectangle from 120.87 × 151.70 m to 120.87 × 141.70 m.
+This saves 1,209 m² (6.6%) with the same three berths and 60 × 51 m core.
+Both layouts passed project validation and the London clearance and parking audits.
+
+Each layout completed all 4,266 offers across 12 matched schedules.
+Times below are seconds, averaged across three seeds.
+Each p95 is the mean of the three within-seed percentiles.
+
+| Workload | Offers per layout | Mean wait, current / shorter | p95 wait, current / shorter | Mean journey, current / shorter |
+| --- | ---: | ---: | ---: | ---: |
+| Arrivals at Northolt | 336 | 22.8 / 22.8 | 127.6 / 127.6 | 1,869.3 / 1,879.9 |
+| Departure bursts from Northolt | 336 | 1,231.8 / 1,230.8 | 1,592.7 / 1,588.6 | 2,961.4 / 2,959.7 |
+| London morning | 1,797 | 315.8 / 315.8 | 1,063.4 / 1,063.4 | 1,289.7 / 1,289.6 |
+| London evening | 1,797 | 177.8 / 177.8 | 470.3 / 470.3 | 800.0 / 800.0 |
+
+Journeys to Northolt took 10.6 s (0.57%) longer on average, with changes of +26.0, −7.8, and +13.6 s by seed.
+The p95 inbound journey rose from 2,892.7 to 2,920.5 s.
+At the 90-minute cutoff, both layouts still had one trip in progress on departure seeds 1 and 3.
+The same schedules ran to completion with a three-hour limit.
+All four finished within 49 s of the original cutoff.
+The shorter roads are a candidate for saving space at Northolt.
+The local default retains the original roads.
+
+To reproduce the screen, export `london-full` and use the `shorter-access` layout with `--stations 940GZZLUNHT`.
+Run the local comparison below with Northolt as the focus, virtual platoons, and seeds 1 to 3.
+Run the city profiles with `-pattern profile -bands morning,evening -request-every 6s -arrivals-for 60m -duration 3h`.
+The screen checked separation, the simulation contract, and order accounting every five simulated seconds.
+The [per-seed results](../measurements/northolt-access.csv) include the schedule IDs and both cutoff windows.
+
 ## Combined Bank and shorter-station layout
 
 The native generator trial adds 40 m at Bank and shortens the approaches at Queensbury, Balham, and Chalk Farm by 10 m each.
