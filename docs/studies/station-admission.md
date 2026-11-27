@@ -269,6 +269,94 @@ At Bank, mean order-to-alight time fell from 1,881.4 to 1,692.3 s.
 The previously failing incident branch cleared all 12 emergencies within the deadline.
 The longest took 141.6 s, compared with 767.7 s on the local default.
 
+### Six-hour incident runs
+
+Each candidate ran two seeds with a reference, emergency-only, and mixed-incident arm per seed.
+Each checked arm saved and rewound six times.
+Both release runs finished inside the two-hour wall limit with no demotions or late emergency records.
+
+| Candidate | Wall time | Emergency records | Longest unblocked emergency | Ticks checked by both motion oracles |
+| --- | ---: | ---: | ---: | ---: |
+| Bank and three shorter stations | 70 min 24 s | 316 | 460.7 s | 2,828,536 |
+| Wharf with 60 m added at Waterloo | 80 min 56 s | 314 | 537.5 s | 2,831,698 |
+
+In Wharf's previously failing mixed seed 2, the longer approach cut mean wait from 634.9 to 420.2 s and peak queue from 200 to 150 orders.
+Settling after the last fault cleared, with demand still running, took longer, from 221 to 524 s on Wharf seed 2 and from 15 to 677 s on seed 1.
+For the combined Bank layout, mixed queues took 428 and 819 s to settle, compared with 127 and 44 s on the current default.
+
+### Branch and CI checks
+
+The combined Bank layout passed all nine checked branches, including the former Bank failure.
+All 93 observed emergencies met the deadline.
+The CI case passed both motion checks on 162,848 ticks.
+
+Wharf passed its CI case on 162,981 ticks and eight of nine checked branches.
+Seed 1, mixed incidents, branch 1 failed the progress check after the last active fault cleared.
+Demand continued, and the check found no passing sample in 30 simulated minutes.
+At the final sample, Compact pod `london-pod-020` still had the fault hold bit set.
+It reported no wait reason or blocking pod.
+All 15 observed emergency records in this branch met the deadline.
+The branch queue peaked at 93 orders, below its reference peak of 95.
+
+A replay of that branch reproduced both the reference and incident outcomes.
+When fault `i10.48` cleared, pod 020 was empty with 26,474 m left on its recovery route to White City.
+Even at the posted limits, it needed at least 1,891 s to reach its destination.
+The pod moved at every one-second sample and had 1,323 m left when the 1,800 s deadline expired.
+It released its hold by second 1,902, after reaching White City berth 01.
+The extra 102 s were observed after the qualification measurement ended.
+The [recovery drive proposal](../contracts/recovery-drive-gate-proposal.md) discusses how to evaluate an empty recovery whose route takes longer than the gate allows.
+
+### Tick timing and qualification status
+
+The combined layout passed the emergency worst-case test and the cold and warm sampled-tick and choice tests.
+The timed incident soak failed in both batches.
+It compares each incident run with a reference on the same preset and seed.
+The maximum may be at most twice the reference, and the median at most 10% above it.
+
+| Batch and seed | Median, incident / reference | Maximum, incident / reference | Failed limit |
+| --- | ---: | ---: | --- |
+| Initial, seed 1 | Within limit | 299.118 / 27.284 ms | Maximum |
+| Isolated rerun, seed 2 | 127.289 / 77.145 µs | 189.120 / 15.554 ms | Median and maximum |
+
+Seed 1 passed on the rerun, with maxima of 16.156 and 15.410 milliseconds.
+The earlier shared layout also missed the initial timing gate but passed on the rerun.
+The measurements leave the source of the variation open.
+The combined candidate remains a study and the current local `shared-compact` preset remains the default.
+Wharf failed its branch progress gate, so its conditional server-cost and tick-timing runs were skipped.
+
+### Server cost of the combined layout
+
+Each server ran twice at speed 60 with a streaming client, reversing the case order on the second pass.
+Each sample covered 60 wall seconds.
+All ten samples delivered between 59.97 and 60.03 simulated seconds per wall second.
+
+| Project | Server CPU (s) | Peak RSS (MiB) | GC cycles | Stream (kB/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary LondonFull | 13.05 / 13.20 | 315.3 / 315.2 | 13 / 13 | 126.3 / 126.2 |
+| Dedicated fixture | 14.29 / 14.20 | 313.2 / 315.2 | 13 / 13 | 135.7 / 134.0 |
+| Earlier shared layout | 13.50 / 13.85 | 317.4 / 317.4 | 14 / 14 | 126.5 / 126.4 |
+| Combined Bank layout | 13.30 / 13.43 | 299.2 / 299.3 | 14 / 14 | 124.8 / 124.8 |
+| Combined layout without Express pods | 13.08 / 13.16 | 299.3 / 300.2 | 13 / 13 | 125.3 / 125.5 |
+
+The desktop Chrome check and maintainer acceptance of these measurements remain pending.
+
+### Reproduce the native qualification layouts
+
+Use a temporary checkout of the revision containing this study.
+The [native generator patch](../../tools/londonfull/station_qualification_study.patch) recreates both measured candidates.
+The fixtures include effective fault settings.
+
+```sh
+git apply tools/londonfull/station_qualification_study.patch
+go test ./internal/scenarios -count=1 -run '^(TestSharedCompactExpressFixture|TestWharfExpressFixture)$' \
+    -args -update-shared-express
+sha256sum internal/sim/testdata/shared_compact_express_project.json.gz internal/sim/testdata/wharf_express_project.json.gz
+```
+
+The SHA-256 digests in that order are `d1e028bd6bbb0b9271f4f47f0a79c657f0e0d185470824a54b8a1c2a7c030913` and `68a6a511c569b7918e43008eff396307f3251a52a27359f7432f598ba0c3d601`.
+Run the [local qualification commands](shared-compact-qualification.md#running-the-checks) in that checkout for the combined candidate.
+Use `test:express-wharf` and `london-full:wharf` for the Waterloo extension.
+
 ## Reproduce a screen
 
 The [per-schedule measurements](../measurements/station-admission.csv) include the passenger counts, wait and journey times, and stopped feeder-head samples on each road.
