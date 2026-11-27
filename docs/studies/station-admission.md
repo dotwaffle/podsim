@@ -387,7 +387,34 @@ Both layouts had accepted 1,241 orders.
 Across all 241 samples per layout, neither showed a stopped pod with a wait reason on a tagged approach or entry lane at Temple, Turnpike Lane, or Northolt.
 These [five-second measurements](../measurements/station-access-blockers.csv) locate the observed congestion on the shared Express corridor.
 The trace begins after the fault started, so it cannot identify which geometry change put `express-07` on the line.
-To isolate the effect of fault location, compare the same pod fault at a berth and on the shared line with station geometry fixed.
+
+#### Suppressing the fault on express-07
+
+We replayed each layout through minute 90 and suppressed the fault command for `express-07` at simulation tick 120,402.
+The driver drew the fault time and target before skipping that command and its scheduled clear.
+Both replays matched their respective original queues at all 13 five-minute readings before the fault.
+Each passed 162,985 full checks and 162,985 lateral checks.
+All four cases accepted 1,241 orders by minute 90.
+
+| Layout at minute 90 | Fault on express-07 | Waterloo Express orders waiting | All Express orders waiting | All orders waiting | Completed trips |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Default | Present | 39 | 51 | 96 | 984 |
+| Three shorter approaches | Present | 69 | 90 | 130 | 955 |
+| Default | Suppressed | 38 | 49 | 92 | 991 |
+| Three shorter approaches | Suppressed | 32 | 43 | 83 | 987 |
+
+At minute 75 the candidate had five Waterloo Express orders waiting for access to Bank with the fault present.
+It had zero at every five-second reading from minute 70 through 90 with the fault suppressed.
+The default had zero in both cases.
+Across the 20-minute interval, the candidate averaged 16.0 more pending Express orders than the default with the fault and 2.7 fewer without it.
+These are queue lengths sampled every five seconds up to, but excluding, minute 90.
+The [minute-by-minute measurements](../measurements/station-access-fault-suppression.csv) also give on-demand queue lengths and trip completions.
+
+Suppressing the fault reversed the Express queue gap on seed 2 and narrowed the trip completion deficit from 29 to four.
+Within each layout, the submitted order count matched the original at all 241 detailed readings.
+The other observed incidents started at the same ticks with the same kinds, although some affected different pods as traffic changed.
+The result includes those downstream effects.
+Keep the current default and compare both layouts on a fresh mixed-incident seed with normal fault sampling before deciding on adoption.
 
 ## Combined Bank and shorter-station layout
 
