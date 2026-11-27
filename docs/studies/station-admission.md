@@ -337,9 +337,23 @@ Incident traffic can also diverge as vehicle positions change.
 | 2 | Emergencies | 5,069 / 5,071 | 353.6 / 350.6 | 1 / 1 |
 | 2 | Mixed incidents | 4,950 / 4,672 | 550.0 / 700.1 | 819 / 1,214 |
 
-Keep the current default pending a same-version comparison of mixed incidents on seed 2.
-That arm completed 278 fewer trips and added 150.1 s to mean wait relative to the archived run.
-Replaying the control with the candidate's simulator version would distinguish a layout effect from a change in simulator behavior.
+#### Same-version replay of mixed incidents on seed 2
+
+The local default at `b5d16bc7` ran the six-hour seed 2 reference and mixed-incident cases in 25 min 45 s.
+It used the same simulator code as the three-station candidate.
+The default reproduced all three measurements in the last row of the table and all 72 five-minute queue readings from the archived run.
+The default ran both motion checks 707,204 times and all 88 observed emergencies met the deadline.
+
+Without incidents, mean wait was 345.3 s on the default and 349.1 s on the candidate.
+With mixed incidents, the candidate increased mean wait by 150.1 s (27.3%) and completed 278 fewer trips (5.6%).
+Recovery after the faults cleared took 6 min 35 s longer.
+Keep the current default.
+
+The [five-minute queue readings](../measurements/station-access-incident-queue.csv) narrow the next investigation to simulated minutes 70 to 90.
+At minute 70 the default had 97 pending orders and the candidate had 93.
+By minute 90 the counts were 96 and 130.
+The largest gap was 71 orders at minute 230 (128 and 199).
+A trace of blocked approaches and active incidents during minutes 70 to 90 could identify which station contributed to the delay.
 The maintainer deferred the desktop Chrome review.
 
 ## Combined Bank and shorter-station layout
