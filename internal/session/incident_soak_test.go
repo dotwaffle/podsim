@@ -286,7 +286,8 @@ func newSoakDriver(t *testing.T, input soakInput) *soakDriver {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(s.Close)
+	// A parallel parent can retain the callback after cleanup. OnceFunc releases its session.
+	t.Cleanup(sync.OnceFunc(s.Close))
 	if input.warm != nil {
 		soakReseed(s, input.seed, input.branch)
 	}

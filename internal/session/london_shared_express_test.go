@@ -78,7 +78,6 @@ func newSharedExpressFixture(t *testing.T, preset sharedExpressPreset, line int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(shared.Close)
 	f := sharedExpressFixtureFor(t, config, shared)
 	f.lines, f.line = preset.lines, preset.lines[line]
 	return f
@@ -286,6 +285,7 @@ func TestLondonSharedExpressPhysicalCheckpoints(t *testing.T) {
 func runSharedExpressCheckpoints(t *testing.T, preset sharedExpressPreset, line int) {
 	t.Helper()
 	f := newSharedExpressFixture(t, preset, line)
+	defer f.shared.Close()
 	full, delta := sharedExpressActivities(f)
 	f.driveShared(func(_ int, state string) { f.checkpoint(state) })
 	var missing []string
@@ -423,6 +423,7 @@ func TestLondonSharedExpressIncidentFixtures(t *testing.T) {
 func runSharedExpressIncidents(t *testing.T, preset sharedExpressPreset, line int) {
 	t.Helper()
 	f := newSharedExpressFixture(t, preset, line)
+	defer f.shared.Close()
 	on := f.line.on
 	shared := f.shared
 	dt := 1.0 / sim.TicksPerSecond
@@ -646,6 +647,7 @@ func TestLondonSharedExpressByteBounds(t *testing.T) {
 func runSharedExpressBounds(t *testing.T, preset sharedExpressPreset, line int) {
 	t.Helper()
 	f := newSharedExpressFixture(t, preset, line, WithBuildID(testBuildID))
+	defer f.shared.Close()
 	config, n := f.config, f.config.Network
 	if err := project.Validate(config); err != nil {
 		t.Fatal(err)
@@ -828,14 +830,14 @@ func runSharedExpressRecoveryChain(t *testing.T, preset sharedExpressPreset, lin
 	t.Helper()
 	config := preset.config(t)
 	store := &fakeStore{}
-	first := startFromStore(t, StoreInput{Store: store, Project: &config})
-	t.Cleanup(first.Close)
+	current := startFromStore(t, StoreInput{Store: store, Project: &config})
+	defer func() { current.Close() }()
 	fixture := func(shared *Session) *londonExpressFixture {
 		f := sharedExpressFixtureFor(t, config, shared)
 		f.lines, f.line = preset.lines, preset.lines[line]
 		return f
 	}
-	f := fixture(first)
+	f := fixture(current)
 	tick := 0
 	// run advances the session for at most seconds, with hub parties and
 	// Compact trips between the hubs, until done reports true.
@@ -879,12 +881,11 @@ func runSharedExpressRecoveryChain(t *testing.T, preset sharedExpressPreset, lin
 		}
 		writes := store.writeList()
 		store = &fakeStore{data: writes[len(writes)-1]}
-		next := startFromStore(t, StoreInput{Store: store, Project: &config})
-		t.Cleanup(next.Close)
-		if info := next.State().Restore; info.Tier != "physical" || info.Demoted+info.Requeued+info.Dropped+info.Unaccounted != 0 {
+		current = startFromStore(t, StoreInput{Store: store, Project: &config})
+		if info := current.State().Restore; info.Tier != "physical" || info.Demoted+info.Requeued+info.Dropped+info.Unaccounted != 0 {
 			t.Fatalf("%s: restore %+v", name, info)
 		}
-		after := newSharedExpressLedger(t, name+", restored", next.simulation.Snapshot())
+		after := newSharedExpressLedger(t, name+", restored", current.simulation.Snapshot())
 		if after.submitted != before.submitted || after.completed != before.completed || after.interrupted != before.interrupted || after.active != before.active || after.aboard != before.aboard {
 			t.Fatalf("%s: the restore changed the orders: %+v, want %+v", name, after, before)
 		}
@@ -895,10 +896,10 @@ func runSharedExpressRecoveryChain(t *testing.T, preset sharedExpressPreset, lin
 		}
 		hops++
 		t.Logf("%s at tick %d: %d orders, %d complete, %d interrupted, %d pending or active, %d passengers aboard", name, tick, after.submitted, after.completed, after.interrupted, len(after.requests), after.aboard)
-		f = fixture(next)
+		f = fixture(current)
 		// The restored session keeps the sequence of each client, so each
 		// session has a new client.
-		f.client = newTestClient(next, fmt.Sprintf("london-shared-express-%d", hops))
+		f.client = newTestClient(current, fmt.Sprintf("london-shared-express-%d", hops))
 	}
 	riders := func(v sim.Vehicle) bool {
 		return v.Pod.Class == sim.ExpressClass && v.PassengersAboard() > 0 && v.Pod.Speed > 0 && slices.Contains(f.line.link, v.Pod.LaneID)

@@ -22,6 +22,7 @@ func TestLondonExpressIncidentFixtures(t *testing.T) {
 		t.Skip("the London Express fixtures run without -short or -race")
 	}
 	f := newLondonExpressFixture(t)
+	defer f.shared.Close()
 	shared := f.shared
 	dt := 1.0 / sim.TicksPerSecond
 	aboard := func(v sim.Vehicle) (parties, passengers int) {

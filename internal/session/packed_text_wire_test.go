@@ -110,7 +110,7 @@ func measurePackedTextWire(t *testing.T, name string, config project.Config) pac
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(shared.Close)
+	defer shared.Close()
 	step := func() { shared.simulation.Step(); shared.demand.step(shared.simulation); shared.revision++ }
 	for range 20 * 60 * sim.TicksPerSecond {
 		step()

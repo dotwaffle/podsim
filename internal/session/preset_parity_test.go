@@ -175,7 +175,7 @@ func TestPresetBehaviorParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(shared.Close)
+			defer shared.Close()
 			// These are random in a server. The client reads the epoch.
 			shared.serverStart, shared.epoch = "parity-start", testStateEpoch
 			g := presetParityRun(t, preset.name, config, shared)

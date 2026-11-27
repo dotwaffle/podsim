@@ -45,7 +45,6 @@ func newLondonExpressFixture(t *testing.T, options ...Option) *londonExpressFixt
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(shared.Close)
 	f := &londonExpressFixture{t: t, config: config, shared: shared, client: newTestClient(shared, "london-express"), services: map[string]string{}, steps: realRestoreSteps()}
 	for _, service := range config.ExpressServices {
 		f.services[service.From] = service.ID
@@ -123,6 +122,7 @@ func TestLondonExpressPhysicalCheckpoints(t *testing.T) {
 		t.Skip("the London Express checkpoints run without -short or -race")
 	}
 	f := newLondonExpressFixture(t)
+	defer f.shared.Close()
 	f.restored = keptSpeeds(t)
 	joined := false
 	f.drive(func(_ int, state string) { f.checkpoint(state) }, func(tick int) bool {

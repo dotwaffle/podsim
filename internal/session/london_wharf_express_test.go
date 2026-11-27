@@ -1,3 +1,4 @@
+//nolint:tparallel // Each pair of parallel subtests needs two London networks.
 package session
 
 import (
@@ -25,8 +26,8 @@ var wharfExpress = sharedExpressPreset{
 }
 
 // runWharfExpress runs a shared-track test on each line of the preset.
-// These tests run only in the task test:express-wharf, and not with -short
-// or -race.
+// Run both lines together. Keep the top-level tests serial so only one
+// wharf fixture per line holds a London network at a time.
 func runWharfExpress(t *testing.T, run func(*testing.T, sharedExpressPreset, int)) {
 	t.Helper()
 	if testing.Short() || raceEnabled {
@@ -44,27 +45,23 @@ func runWharfExpress(t *testing.T, run func(*testing.T, sharedExpressPreset, int
 // TestLondonSharedExpressPhysicalCheckpoints on the preset (rows HX4 and
 // HX9).
 func TestLondonWharfExpressPhysicalCheckpoints(t *testing.T) {
-	t.Parallel()
 	runWharfExpress(t, runSharedExpressCheckpoints)
 }
 
 // TestLondonWharfExpressIncidentFixtures is
 // TestLondonSharedExpressIncidentFixtures on the preset (rows HX8 and HX9).
 func TestLondonWharfExpressIncidentFixtures(t *testing.T) {
-	t.Parallel()
 	runWharfExpress(t, runSharedExpressIncidents)
 }
 
 // TestLondonWharfExpressByteBounds is TestLondonSharedExpressByteBounds on
 // the preset (rows HX5 and HX13).
 func TestLondonWharfExpressByteBounds(t *testing.T) {
-	t.Parallel()
 	runWharfExpress(t, runSharedExpressBounds)
 }
 
 // TestLondonWharfExpressRecoveryChain is
 // TestLondonSharedExpressRecoveryChain on the preset (row HX8).
 func TestLondonWharfExpressRecoveryChain(t *testing.T) {
-	t.Parallel()
 	runWharfExpress(t, runSharedExpressRecoveryChain)
 }

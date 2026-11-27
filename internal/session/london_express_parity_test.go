@@ -59,6 +59,7 @@ func TestLondonExpressBehaviorParity(t *testing.T) {
 		t.Skip("the London Express parity test runs without -short or -race")
 	}
 	f := newLondonExpressFixture(t, WithBuildID(testBuildID))
+	defer f.shared.Close()
 	// These are random in a server. The client reads the epoch.
 	f.shared.serverStart, f.shared.epoch = "parity-start", testStateEpoch
 	f.client = newTestClient(f.shared, "london-express")

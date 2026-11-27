@@ -29,6 +29,31 @@ A global lock does not explain its duration.
 Immutable network preparation accounted for about 2.4% of its CPU, and prepared-network reuse already avoids repeated geometry preparation.
 The audit added no general fixture cache and shares no mutable simulation state.
 
+## London session memory
+
+A full session test process reached 9.84 GiB of resident memory on a 12-thread host.
+At its ten-minute timeout, four wharf checkpoint and incident fixtures were running.
+We did not capture a heap profile at that peak.
+
+The recovery-chain test registered a cleanup for each restored session.
+Each cleanup kept its closed session reachable until the test finished.
+With four restarts in the shared-track fixture, the live Go heap after the final restart and a forced collection was 472 MiB.
+Using one cleanup for the current session reduced the live heap to 104 MiB.
+Peak resident memory fell from 827 MiB to 443 MiB in separate runs of that test with the same seed and runtime settings.
+
+A separate check ran three parallel London subtests with `-parallel=1` under Go 1.27.4.
+After all three subtests had finished and the parent forced a collection, their registered cleanup callbacks still held 231 MiB of live heap.
+With a deferred close in each subtest, the live heap was 0.46 MiB.
+The shared-track and dedicated London qualification tests now defer the close in the function that runs the fixture.
+
+Two consecutive runs of the Waterloo wharf checkpoint fixture each left less than 1 MiB of live heap and three goroutines after cleanup and collection.
+The top-level wharf tests now run one group at a time, with both directions of the group in parallel.
+All eight wharf cases passed together at 869 MiB peak RSS with 12 test slots and a 1050 MiB Go memory limit.
+The full session suite passed in 532 seconds at 1.39 GiB peak RSS with `GOMAXPROCS=3`, `GOMEMLIMIT=1400MiB`, and `-parallel=2`.
+A rerun of the earlier binary with those same limits reached 2.97 GiB before it stopped.
+For a memory-constrained full session run, `-parallel=2` limits the parallel tests within the package.
+The Go build flag `-p` controls how many packages can run at once.
+
 ## CI test selection
 
 The race tasks skip most long tests in the packages listed in `PODSIM_LONG_PACKAGES`.
