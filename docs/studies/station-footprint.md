@@ -216,8 +216,7 @@ go run ./cmd/compare -project "$dir/candidate.json" -focus 940GZZLUOXC \
 ```
 
 The stress screen uses `-request-every 8s`.
-The study instrumentation sets the comparison simulation's order contract from the generated project to retain its mixed fleet.
-Ordinary comparison mode otherwise assumes a plain fleet.
+The comparison command reads the mixed fleet and its order contract from the generated project.
 The safety oracle, state contract, and accounting checks ran at five-second intervals in the comparisons.
 For the separate every-tick observation, remove the five-second condition on `screenCheck`.
 

@@ -196,7 +196,7 @@ func TestExpressArmRunsExpress(t *testing.T) {
 }
 
 // TestProjectMarkerStaysOutOfPlainRuns pins the default path: a marker in the
-// project does not reach a run with no Express arm.
+// project does not reach a run that has no Express pod.
 func TestProjectMarkerStaysOutOfPlainRuns(t *testing.T) {
 	t.Parallel()
 	config := scenarios.Small()
@@ -207,6 +207,40 @@ func TestProjectMarkerStaysOutOfPlainRuns(t *testing.T) {
 	}
 	if caseStudy.orderContract != "" {
 		t.Fatalf("contract %q", caseStudy.orderContract)
+	}
+}
+
+func TestCompareUsesProjectMixedFleet(t *testing.T) {
+	t.Parallel()
+	config := expressConfig(t, scenarios.Small())
+	config.Fleet[0].Class = sim.CompactClass
+	var stdout, stderr bytes.Buffer
+	code := runCLI(cliInput{args: []string{
+		"-project", writeProjectFile(t, config), "-duration", "1s", "-request-every", "500ms",
+	}, stdout: &stdout, stderr: &stderr})
+	if code != 0 {
+		t.Fatalf("mixed project: %s", stderr.String())
+	}
+}
+
+func TestMixedFleetArmKeepsDirectedServices(t *testing.T) {
+	t.Parallel()
+	config := expressConfig(t, scenarios.Small())
+	config.Fleet[0].Class = sim.CompactClass
+	stations := project.PassengerStations(config.Network)
+	service := sim.ExpressService{ID: "line", From: stations[0].ID, To: stations[1].ID, Class: sim.ExpressClass, PartyLimit: 2}
+	config.ExpressServices = []sim.ExpressService{service}
+	input := runInput{policy: "off", pattern: "hotspot", sharingLimit: 1, scenario: ringScenario(t, config)}
+	arm, err := startArm(&input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = arm.simulation.SubmitTripOptions(sim.TripOptions{
+		From: service.From, To: service.To, PartySize: 13,
+		SharingConsent: sim.SharedConsent, Service: sim.ExpressServiceChoice, ServiceID: service.ID,
+	})
+	if err != nil {
+		t.Fatalf("order on project Express service: %v", err)
 	}
 }
 

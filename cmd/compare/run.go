@@ -230,6 +230,11 @@ func startArm(input *runInput) (*armRun, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create comparison: %w", err)
 	}
+	if services := input.scenario.source.ExpressServices; input.scenario.orderContract == sim.ExpressOrderContract && len(services) != 0 {
+		if err := simulation.SetExpressServices(services); err != nil {
+			return nil, fmt.Errorf("set project Express services: %w", err)
+		}
+	}
 	mode, err := configureRun(simulation, input, meter != nil)
 	if err != nil {
 		return nil, err

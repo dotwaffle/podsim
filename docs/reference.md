@@ -343,11 +343,12 @@ These predictions exclude future traffic, so they do not establish a realized se
 ### Express against plain
 
 `-fleet-classes` selects the fleets to run, in list order, and each fleet runs on each schedule.
-Without the flag, the arms and the report format stay unchanged.
+Without the flag, the command runs the fleet in the file.
+If that fleet includes Express pods, the command uses their physical profiles and loads the directed Express services from the file.
 
 | Name | Arm |
 | --- | --- |
-| `plain` | The project as the file gives it. The arm ignores an `orderContract` marker, as a run with no flag does. |
+| `plain` | The project as the file gives it. The arm ignores an `orderContract` marker and requires a fleet without Express pods. |
 | `express` | The same project with all classes on each lane, station, and berth, an Express pod in each placement, and the marker `express-v1`. |
 
 The command makes the `express` form in memory and checks it with the project validation.

@@ -1,14 +1,3 @@
---- a/cmd/compare/schedule.go
-+++ b/cmd/compare/schedule.go
-@@ -151,7 +151,7 @@
- 	return scenario{
- 		network: config.Network, fleet: config.Fleet, passengers: passengers, focus: focus,
- 		demand: config.Demand, demandProfiles: config.DemandProfiles, railArrivals: config.RailArrivals, railDepartures: config.RailDepartures,
--		faults: config.Faults, emergencies: config.Emergencies, source: config,
-+		faults: config.Faults, emergencies: config.Emergencies, source: config, orderContract: config.OrderContract,
- 	}, nil
- }
- 
 --- a/cmd/compare/run.go
 +++ b/cmd/compare/run.go
 @@ -423,6 +423,11 @@

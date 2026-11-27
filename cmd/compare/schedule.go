@@ -14,6 +14,7 @@ import (
 	"math/rand"
 	randv2 "math/rand/v2"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -96,8 +97,7 @@ type scenario struct {
 	emergencies *project.EmergencyConfig
 	// source is the project of the scenario. An Express arm starts from it.
 	source project.Config
-	// orderContract is the order contract of an Express arm. Only that arm
-	// sets it, so an arm of any other run ignores a marker in the project.
+	// orderContract selects the physical profiles for a fleet with Express pods.
 	orderContract sim.OrderContract
 }
 
@@ -148,7 +148,12 @@ func newScenario(config project.Config, focus string) (scenario, error) {
 	if !found {
 		return scenario{}, fmt.Errorf("focus %q must name a passenger station", focus)
 	}
+	var contract sim.OrderContract
+	if slices.ContainsFunc(config.Fleet, func(pod sim.Placement) bool { return pod.Class == sim.ExpressClass }) {
+		contract = config.OrderContract
+	}
 	return scenario{
+		orderContract: contract,
 		network: config.Network, fleet: config.Fleet, passengers: passengers, focus: focus,
 		demand: config.Demand, demandProfiles: config.DemandProfiles, railArrivals: config.RailArrivals, railDepartures: config.RailDepartures,
 		faults: config.Faults, emergencies: config.Emergencies, source: config,
