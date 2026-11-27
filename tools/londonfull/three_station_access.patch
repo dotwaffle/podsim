@@ -1,0 +1,30 @@
+--- a/internal/scenarios/london_full_paired.go
++++ b/internal/scenarios/london_full_paired.go
+@@ -44,8 +44,10 @@
+ 		}
+ 		pairLondonBerths(station, nodes, lanes)
+ 		switch station.ID {
+-		case "940GZZLUHOH", "940GZZBPSUST", "940GZZLUQBY", "940GZZLUBLM", "940GZZLUCFM":
+-			shortenLondonStationAccess(station, nodes, lanes)
++		case "940GZZLUHOH", "940GZZBPSUST", "940GZZLUQBY", "940GZZLUBLM", "940GZZLUCFM", "940GZZLUTPN":
++			shortenLondonStationAccess(station, nodes, lanes, 10)
++		case "940GZZLUTMP", "940GZZLUNHT":
++			shortenLondonStationAccess(station, nodes, lanes, 5)
+ 		}
+ 	}
+ 	c.Network.Nodes = slices.DeleteFunc(c.Network.Nodes, func(n sim.Node) bool { return nodes[n.ID] == nil })
+@@ -61,11 +63,11 @@
+ 	return c, nil
+ }
+ 
+-// shortenLondonStationAccess moves the station core 10 m toward the junction.
+-func shortenLondonStationAccess(station sim.Station, nodes map[string]*sim.Node, lanes map[string]*sim.Lane) {
++// shortenLondonStationAccess moves the station core toward the junction.
++func shortenLondonStationAccess(station sim.Station, nodes map[string]*sim.Node, lanes map[string]*sim.Lane, meters float64) {
+ 	center := scale(add(nodes[station.Entry].Position, nodes[station.Exit].Position), 0.5)
+ 	outward := londonUnit(add(nodes[station.Berths[0].Node].Position, scale(center, -1)))
+-	shift := scale(outward, -10)
++	shift := scale(outward, -meters)
+ 	prefix := station.ID + "-"
+ 	for id, node := range nodes {
+ 		if strings.HasPrefix(id, prefix) {

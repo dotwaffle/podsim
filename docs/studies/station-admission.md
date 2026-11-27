@@ -281,6 +281,67 @@ Run the city profiles with `-pattern profile -bands morning,evening -request-eve
 The screen checked separation, the simulation contract, and order accounting every five simulated seconds.
 The [per-seed results](../measurements/northolt-access.csv) include the schedule IDs and both cutoff windows.
 
+### Temple, Turnpike Lane, and Northolt
+
+We compared 5 m and 10 m shorter access roads at each station against the local default at `32ccd1bb`.
+All six layouts passed project validation and the London clearance and parking audits.
+All 54 single-station runs completed their 112 scheduled trips.
+The table gives the changes from the control in seconds, averaged across three matched seeds.
+
+| Station | Shorter roads | Mean inbound journey | p95 inbound journey | Mean departure wait | p95 departure wait |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Temple | 5 m | −0.6 | −7.1 | −5.5 | −17.1 |
+| Temple | 10 m | +6.0 | −7.3 | +2.5 | +5.7 |
+| Turnpike Lane | 5 m | −2.7 | −0.3 | 0.0 | −1.1 |
+| Turnpike Lane | 10 m | −3.0 | −0.6 | −0.7 | −1.5 |
+| Northolt | 5 m | −2.6 | +0.1 | −0.7 | −2.6 |
+| Northolt | 10 m | +10.6 | +27.8 | −1.0 | −4.2 |
+
+The combined layout uses 5 m at Temple and Northolt and 10 m at Turnpike Lane.
+This keeps the shorter mean inbound journeys at all three sites and the lower departure waits at Temple.
+The full-site rectangles shrink by 626 m² at Temple, 1,242 m² at Turnpike Lane, and 604 m² at Northolt.
+Together these rectangles occupy 2,473 m² less space (4.2%).
+All three retain their 60 × 51 m passenger cores and three berths.
+
+The native generator produced network SHA-256 `d2b26e327d8d9252866750ea61a250220aa57403f65db1bfabb757b564ec718c`.
+Three numeric values differed from the geometry script's network by at most 7.2 × 10⁻¹⁵.
+The combined passenger and incident runs use the native network.
+
+The candidate and the control each completed all 12,798 trips on 36 matched schedules.
+These included arrivals and departure bursts at all three stations and one hour of demand in each of the six London bands.
+The largest increase in mean city wait on an individual seed was 0.10 s (morning, seed 2).
+Across three seeds, morning mean wait rose 0.03 s and p95 wait rose 0.64 s.
+Late-band mean wait fell 0.30 s and p95 wait fell 2.16 s.
+The absolute change in mean wait was under 0.01 s in each of the other four bands.
+The [per-seed results](../measurements/station-access.csv) include the control and each geometry, schedule IDs, and journey times.
+Local comparisons used the Northolt settings above.
+City comparisons used the same settings as Northolt with all six bands.
+To reproduce the combined project, apply the [generator patch](../../tools/londonfull/three_station_access.patch) in a scratch checkout at `32ccd1bb`.
+Export `london-full` with `cmd/scenario` and confirm the network digest above before running the schedules.
+
+The one-hour incident CI case passed with 162,848 full and lateral checks each.
+The two six-hour release seeds passed in 52 min 18 s on a local service limited to 6 GiB with swap disabled.
+The four checked arms each saved and rewound six times.
+Each motion check ran 2,828,476 times across those arms.
+All 321 observed emergency records met the 600 s deadline.
+The longest unblocked emergency took 435.3 s.
+
+The table compares the archived default release run with this candidate.
+Both runs used the same seeds and the default project matches the archived control, but the earlier run predates the empty-pod recovery change.
+Incident traffic can also diverge as vehicle positions change.
+
+| Seed | Arm | Trips completed, default / candidate | Mean wait (s), default / candidate | Time to settle (s), default / candidate |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | Emergencies | 4,834 / 4,700 | 587.6 / 627.3 | 1 / 1 |
+| 1 | Mixed incidents | 4,304 / 4,227 | 776.4 / 780.3 | 428 / 1 |
+| 2 | Emergencies | 5,069 / 5,071 | 353.6 / 350.6 | 1 / 1 |
+| 2 | Mixed incidents | 4,950 / 4,672 | 550.0 / 700.1 | 819 / 1,214 |
+
+Keep the current default pending a same-version comparison of mixed incidents on seed 2.
+That arm completed 278 fewer trips and added 150.1 s to mean wait relative to the archived run.
+Replaying the control with the candidate's simulator version would distinguish a layout effect from a change in simulator behavior.
+The maintainer deferred the desktop Chrome review.
+
 ## Combined Bank and shorter-station layout
 
 The native generator trial adds 40 m at Bank and shortens the approaches at Queensbury, Balham, and Chalk Farm by 10 m each.
