@@ -426,14 +426,15 @@ Two temporary builds ran the original four-pair test without the timing probes.
 
 The second build also passed all four maximum-tick checks.
 In a separate replay, its serialized simulation state matched the original after every measured tick in both arms, 600 comparisons in total.
-Section 9.3.1 of the [emergency contract](../contracts/incident-emergency-contract-proposal.md#931-queue-promotion) specifies a queue calculation on each tick.
-The second build would require an exception for ticks with no requests.
+The maintainer approved the empty-tick exception in section 9.3.1 of the [emergency contract](../contracts/incident-emergency-contract-proposal.md#931-queue-promotion).
+With the exception in the simulator, Wharf added 1.188 µs against a 3.866 µs allowance in a fresh four-pair run.
+All four maximum-tick checks passed, with a slowest emergency tick of 1.939 ms.
 
 ### Server cost of the adopted Wharf layout
 
 All five layouts sustained the requested speed of 60 simulated seconds per wall second in both passes.
 The maintainer requested the HX7 server measurements after the four-emergency HX12 median miss.
-Wharf remains opt-in, with HX12 failed and the desktop review pending.
+Wharf remains opt-in, with the desktop review pending.
 
 At `293d8092`, each case started a fresh server with background demand of 10 orders per simulated minute and seed 20260929.
 One Go client streamed the simulation over loopback.

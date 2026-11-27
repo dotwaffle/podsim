@@ -645,6 +645,9 @@ func (s *Simulation) admit() {
 		}
 		intents = append(intents, intent{index: i, block: next, since: v.waitSince, id: v.Pod.ID})
 	}
+	if len(intents) == 0 {
+		return
+	}
 	pickups := work.pickups
 	for _, trip := range s.waiting {
 		if trip.request.PodID != "" {

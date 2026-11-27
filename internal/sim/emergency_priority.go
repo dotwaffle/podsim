@@ -4,7 +4,7 @@ import "iter"
 
 // emergencyTiers holds the queue promotion of one admit (section 9.3.1 of
 // the incident emergency contract). admit derives it from the records, the
-// routes, and the owners at each tick, so no saved state holds it.
+// routes, and the owners on each tick with a reservation request.
 type emergencyTiers struct {
 	// promoted maps the index of each pod in the queue of a record to the
 	// lowest serial of such a record. It also holds the record pods.

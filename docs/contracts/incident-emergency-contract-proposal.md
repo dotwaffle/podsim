@@ -1,7 +1,7 @@
 # Incident emergency contract proposal
 
 Status: Approved revision 7, October 6, 2026.
-Amended through 2026-11-24.
+Amended through 2026-11-27.
 Section 9.3.1, queue promotion, is an amendment that the maintainer approved on 2026-11-18.
 Git history holds the dated amendment notes and the earlier text.
 
@@ -822,6 +822,7 @@ A deferred record pod also gets the tier, because it moves toward the berth wher
 #### 9.3.1 Queue promotion
 
 Status: approved by the maintainer on 2026-11-18.
+The maintainer approved the exception for ticks with no reservation requests on 2026-11-27.
 The maintainer chose queue promotion with a transitive queue, for all presets, as one model rule with no project setting.
 
 The rule comes from record i1.18 of the release soak of the shared-track preset (row SX11 of the shared-track qualification).
@@ -840,7 +841,8 @@ Other pods keep their queue spans in a tick in which `admit` makes no request fo
 For example, `admissionRequest` skips a pod whose reservation covers its horizon, and `admit` skips a pod whose terminal berth choice fails.
 
 Queue of a record.
-At each tick, `admit` finds the queue of each record after the berth choices of the tick and before the sort.
+After berth selection, `admit` skips priority calculation if no pod requests a reservation.
+If any pod requests a reservation, `admit` finds the queue of each record before sorting the requests.
 The queue holds the record pod.
 It also holds each pod that owns a resource of the queue spans of a pod of the queue.
 For a linked follower of the queue, it also holds each other pod that owns a resource of `routeReleases` of the follower.
@@ -871,7 +873,7 @@ No grant is revoked (decision 1).
 
 Formats.
 The queues are not state.
-`admit` derives them at each tick from the records, the routes, the reservations, and the owners.
+`admit` derives them from the current records, routes, reservations, and owners whenever it has requests to rank.
 No saved-state, stream, or protocol member changes, and a restore gives the same queues.
 With no record, `admit` finds no queue, so admission keeps its order.
 A run with records can change its trajectory.

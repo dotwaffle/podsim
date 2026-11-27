@@ -262,6 +262,25 @@ func TestEmergencyQueueRetained(t *testing.T) {
 	}
 }
 
+func TestEmergencyQueueAtFirstRequest(t *testing.T) {
+	t.Parallel()
+	s := queueSimulation(nil)
+	v := &s.vehicles[0]
+	v.Pod.Activity, v.phaseTicks = Boarding, 1
+	s.admit()
+	if len(s.admissionWork.tiers.promoted) != 0 {
+		t.Fatal("admission built the emergency queue before a pod requested a reservation")
+	}
+
+	v.phaseTicks = 0
+	v.distance = v.blocks.end(v.reservedThrough)
+	next := v.reservedThrough + 1
+	s.admit()
+	if v.reservedThrough != next || s.admissionWork.tiers.promoted[0] != 1 {
+		t.Fatalf("first request reserved through %d, want %d, with emergency tiers %v", v.reservedThrough, next, s.admissionWork.tiers.promoted)
+	}
+}
+
 // TestEmergencyQueueNoRequest checks that a pod of the queue that requests
 // no grant in this tick still brings the pods ahead of it. A's next block
 // is on the final lane of its passenger route, and its destination station
