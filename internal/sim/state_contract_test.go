@@ -416,8 +416,8 @@ func TestRestoreRejectsBrokenOrders(t *testing.T) {
 }
 
 // countUnaccounted is a test oracle for the orders of a simulation. It
-// returns the submitted orders that are not complete, not in the queue and
-// not aboard a pod. It fails the test when an order is in two places.
+// counts orders absent from the pending, aboard, completed, and interrupted totals.
+// It fails the test when an order is in two places.
 func countUnaccounted(t *testing.T, s *Simulation) int {
 	t.Helper()
 	var ids []int
@@ -431,7 +431,7 @@ func countUnaccounted(t *testing.T, s *Simulation) int {
 			}
 		}
 	}
-	return s.requestID - s.completed - countHeld(t, ids)
+	return s.requestID - s.completed - s.interrupted - countHeld(t, ids)
 }
 
 // countSavedUnaccounted is countUnaccounted for a saved state.
@@ -448,7 +448,20 @@ func countSavedUnaccounted(t *testing.T, state SavedState) int {
 			}
 		}
 	}
-	return state.RequestID - state.Completed - countHeld(t, ids)
+	return state.RequestID - state.Completed - state.Interrupted - countHeld(t, ids)
+}
+
+func TestInterruptedOrdersInRestoreOracle(t *testing.T) {
+	t.Parallel()
+	// One of the four submitted orders is missing.
+	live := &Simulation{requestID: 4, completed: 1, interrupted: 2}
+	saved := SavedState{RequestID: 4, Completed: 1, Interrupted: 2}
+	if n := countUnaccounted(t, live); n != 1 {
+		t.Errorf("live missing orders = %d, want 1", n)
+	}
+	if n := countSavedUnaccounted(t, saved); n != 1 {
+		t.Errorf("saved missing orders = %d, want 1", n)
+	}
 }
 
 func countHeld(t *testing.T, ids []int) int {
