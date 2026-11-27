@@ -364,7 +364,8 @@ All ten samples delivered between 59.97 and 60.03 simulated seconds per wall sec
 | Combined Bank layout | 13.30 / 13.43 | 299.2 / 299.3 | 14 / 14 | 124.8 / 124.8 |
 | Combined layout without Express pods | 13.08 / 13.16 | 299.3 / 300.2 | 13 / 13 | 125.3 / 125.5 |
 
-The desktop Chrome check and maintainer acceptance of these measurements remain pending.
+The maintainer accepted these server measurements for the local `shared-compact` default on November 27, 2026.
+The desktop Chrome review is pending.
 
 ### Timing of the adopted Wharf layout
 
@@ -433,7 +434,7 @@ All four maximum-tick checks passed, with a slowest emergency tick of 1.939 ms.
 ### Server cost of the adopted Wharf layout
 
 All five layouts sustained the requested speed of 60 simulated seconds per wall second in both passes.
-The maintainer requested the HX7 server measurements after the four-emergency HX12 median miss.
+The maintainer accepted the HX7 server measurements for the adopted Wharf layout on November 27, 2026.
 Wharf remains opt-in, with the desktop review pending.
 
 At `293d8092`, each case started a fresh server with background demand of 10 orders per simulated minute and seed 20260929.
