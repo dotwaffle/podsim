@@ -82,8 +82,12 @@ func soakPreset(t *testing.T, name string) project.Config {
 		config = soakExpressParties(t)
 	case soakLondonExpressPreset:
 		config = scenarios.LondonFullExpress()
-	case soakLondonSharedExpressPreset:
-		shared, err := soakSharedExpress()
+	case soakLondonSharedExpressPreset, soakLondonPairedPreset:
+		generate := soakSharedExpress
+		if name == soakLondonPairedPreset {
+			generate = soakPairedExpress
+		}
+		shared, err := generate()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1233,7 +1237,7 @@ var soakGroups = []struct {
 }{
 	{"reference", []string{"incidents", "emergencies"}, nil},
 	{"reference-platoons", []string{"platoons"}, nil},
-	{"reference-low-demand", []string{"incidents-low-demand"}, []string{"rail-hub", soakLondonExpressPreset, soakLondonSharedExpressPreset, soakLondonWharfExpressPreset}},
+	{"reference-low-demand", []string{"incidents-low-demand"}, []string{"rail-hub", soakLondonExpressPreset, soakLondonSharedExpressPreset, soakLondonPairedPreset, soakLondonWharfExpressPreset}},
 }
 
 // soakDefaultPresets lists the presets of a soak that selects none.
@@ -1466,7 +1470,7 @@ func TestIncidentSoakCI(t *testing.T) {
 	if testing.Short() || raceEnabled {
 		t.Skip("one simulation on one goroutine, so the race detector finds nothing, and a long test")
 	}
-	for _, preset := range []string{"rail-hub", soakLondonExpressPreset, soakLondonSharedExpressPreset, soakLondonWharfExpressPreset} {
+	for _, preset := range []string{"rail-hub", soakLondonExpressPreset, soakLondonSharedExpressPreset, soakLondonPairedPreset, soakLondonWharfExpressPreset} {
 		t.Run(preset, func(t *testing.T) {
 			t.Parallel()
 			reference := runSoak(t, soakInput{preset: preset, arm: soakArms["reference"], seed: 1, hours: 1})
@@ -2298,7 +2302,7 @@ func TestSoakShape(t *testing.T) {
 		t.Error("an unknown shape gives no error")
 	}
 	// The shapes drop the platoon arms only where they repeat other arms.
-	for _, preset := range []string{"london-central", soakLondonExpressPreset, soakLondonSharedExpressPreset, soakLondonWharfExpressPreset} {
+	for _, preset := range []string{"london-central", soakLondonExpressPreset, soakLondonSharedExpressPreset, soakLondonPairedPreset, soakLondonWharfExpressPreset} {
 		if limit := soakPreset(t, preset).PlatoonLimit; limit != soakPlatoonLimit {
 			t.Errorf("%s: platoon limit %d, the platoon arms set %d", preset, limit, soakPlatoonLimit)
 		}
@@ -2864,7 +2868,7 @@ func TestSoakEmergencyMedianFailure(t *testing.T) {
 func TestSoakWorstRowGates(t *testing.T) {
 	t.Parallel()
 	want := map[string]soakTimeGate{"fleet-300": soakGateSuspension, "rail-hub": soakGateEmergency, "london-central": soakGateEmergency,
-		soakLondonExpressPreset: soakGateEmergency, soakLondonSharedExpressPreset: soakGateEmergency, soakLondonWharfExpressPreset: soakGateEmergency, "fleet-1000": soakGateReport}
+		soakLondonExpressPreset: soakGateEmergency, soakLondonSharedExpressPreset: soakGateEmergency, soakLondonPairedPreset: soakGateEmergency, soakLondonWharfExpressPreset: soakGateEmergency, "fleet-1000": soakGateReport}
 	if len(soakWorstRows) != len(want) {
 		t.Fatalf("%d rows, want %d", len(soakWorstRows), len(want))
 	}
@@ -2955,6 +2959,7 @@ var soakWorstRows = []struct {
 	{name: "emergency: MaxEmergencies records", preset: "london-central", emergencies: sim.MaxEmergencies, gate: soakGateEmergency},
 	{name: "emergency: MaxEmergencies records", preset: soakLondonExpressPreset, emergencies: sim.MaxEmergencies, gate: soakGateEmergency},
 	{name: "emergency: MaxEmergencies records", preset: soakLondonSharedExpressPreset, emergencies: sim.MaxEmergencies, gate: soakGateEmergency},
+	{name: "emergency: MaxEmergencies records", preset: soakLondonPairedPreset, emergencies: sim.MaxEmergencies, gate: soakGateEmergency},
 	{name: "emergency: MaxEmergencies records", preset: soakLondonWharfExpressPreset, emergencies: sim.MaxEmergencies, gate: soakGateEmergency},
 	{name: "fleet limit: 64 debris and 1,000 pod faults", preset: "fleet-1000", debris: 64, pods: 1000, gate: soakGateReport},
 }

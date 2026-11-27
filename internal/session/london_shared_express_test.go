@@ -57,6 +57,18 @@ type sharedExpressPreset struct {
 // sharedExpressBase is the preset london-full:shared.
 var sharedExpressBase = sharedExpressPreset{generate: scenarios.LondonFullShared.Generate, lines: []sharedExpressLine{sharedExpressBankLine}, services: 2, express: 16}
 
+func TestLondonSharedCompactExpress(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("the mixed-fleet checks run at full speed")
+	}
+	p := sharedExpressBase
+	p.generate = scenarios.LondonFullPaired.Generate
+	t.Run("checkpoints", func(t *testing.T) { runSharedExpressCheckpoints(t, p, 0) })
+	t.Run("incidents", func(t *testing.T) { runSharedExpressIncidents(t, p, 0) })
+	t.Run("bounds", func(t *testing.T) { runSharedExpressBounds(t, p, 0) })
+	t.Run("recovery", func(t *testing.T) { runSharedExpressRecoveryChain(t, p, 0) })
+}
+
 // config returns the project of the preset with background demand on.
 func (p sharedExpressPreset) config(t *testing.T) project.Config {
 	t.Helper()

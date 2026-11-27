@@ -405,6 +405,7 @@ func choiceTickNetworks(t *testing.T) []choiceTickNetwork {
 		{name: "rail hub", network: networks["rail hub"]},
 		{name: "london-full:dedicated", network: expressNetworkFixture(t)},
 		{name: "london-full:shared", network: sharedExpressNetwork(t)},
+		{name: "london-full:shared-compact", network: readSharedCompactExpressProject(t).Network},
 		{name: "london-full:wharf", network: readWharfExpressProject(t).Network},
 	}
 }

@@ -372,11 +372,20 @@ func TestLondonFullSharedExpressHubRoads(t *testing.T) {
 // each berth of the Express parking to each hub berth and back.
 func TestLondonFullSharedExpressRoutes(t *testing.T) {
 	t.Parallel()
-	config, err := londonFullSharedExpressPreset(LondonFull())
-	if err != nil {
-		t.Fatal(err)
+	for _, variant := range []LondonFullVariant{LondonFullShared, LondonFullPaired} {
+		t.Run(string(variant), func(t *testing.T) {
+			t.Parallel()
+			config, err := variant.Generate()
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkSharedHubRoutes(t, config.Network)
+		})
 	}
-	n := config.Network
+}
+
+func checkSharedHubRoutes(t *testing.T, n sim.Network) {
+	t.Helper()
 	waterloo, _ := n.Station(expressWaterloo)
 	bank, _ := n.Station(expressBank)
 	parking, _ := n.Station(expressParking)

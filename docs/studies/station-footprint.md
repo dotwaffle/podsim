@@ -4,7 +4,7 @@ On 2026-11-27 the maintainer selected the 287-station layout as the local London
 The native generator reproduced all three pilot AM peak mean waits with the same 1,797 trips.
 These measurements precede the [shorter access roads at Harrow and Battersea](station-operations.md).
 The [Express qualification](../contracts/express-shared-track-qualification-proposal.md) covers the original `shared` geometry.
-Full Express qualification for the new default is pending.
+The new default failed the [incident progress gate](shared-compact-qualification.md).
 
 The study compares independent stopping lanes and angled Compact bays at Oxford Circus.
 A second experiment applies the paired curved approaches to the 299 ordinary passenger stations of LondonFull Shared Express.

@@ -557,7 +557,7 @@ An explicit Express variant other than `none` refuses capacity flags.
 | `-express` | Key | Network | Pods |
 | --- | --- | --- | --- |
 | `none` | `london-full` | LondonFull. | 327 Compact |
-| `shared-compact` (local default) | `london-full:shared-compact` | Paired curves at 287 ordinary stations on the Waterloo to Bank shared network. Full Express qualification is pending. | 327 Compact, 16 Express |
+| `shared-compact` (local default) | `london-full:shared-compact` | Paired curves at 287 ordinary stations on the Waterloo to Bank shared network. The [incident progress gate failed](studies/shared-compact-qualification.md). | 327 Compact, 16 Express |
 | `shared` | `london-full:shared` | LondonFull Shared Express: LondonFull with Express on the link 100 track between Waterloo and Bank, shared with Compact pods, and Express parking beside Waterloo. | 327 Compact, 16 Express |
 | `wharf` | `london-full:wharf` | LondonFull Shared Express Wharf: `shared` with a second Express pair on shared track, London Bridge and Canary Wharf, and a second Express parking beside London Bridge. | 327 Compact, 32 Express |
 | `hubs` | `london-full:hubs` | LondonFull Shared Express Wharf Hubs: `wharf` with Express pairs on shared track between London Bridge and Waterloo, and between Waterloo and Canary Wharf. | 327 Compact, 32 Express |

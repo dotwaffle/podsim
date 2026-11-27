@@ -794,7 +794,8 @@ When it is on a message, it goes to the first of these that exists after the run
 The **London preset** menu loads LondonCentral or LondonFull into the draft.
 LondonFull includes Waterloo to Bank Express in both directions on shared track.
 The local default uses paired approaches at 287 smaller stations.
-Full Express qualification is pending for these approaches.
+The local default failed the incident progress gate, and its desktop Chrome check is pending.
+See the [local default qualification record](studies/shared-compact-qualification.md).
 Use `-preset london-full -express shared` in the scenario command to generate the qualified layout.
 The server generates the project when you select it, and this takes a few seconds for LondonFull.
 The editor then needs several more seconds to check the LondonFull draft and add it to the undo history.

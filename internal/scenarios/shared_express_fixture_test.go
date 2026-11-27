@@ -44,6 +44,15 @@ func TestSharedExpressFixture(t *testing.T) {
 	checkExpressFixture(t, config, sharedExpressFixturePath)
 }
 
+func TestSharedCompactExpressFixture(t *testing.T) {
+	t.Parallel()
+	config, err := LondonFullPaired.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkExpressFixture(t, config, "../sim/testdata/shared_compact_express_project.json.gz")
+}
+
 // TestWharfExpressFixture is TestSharedExpressFixture for
 // london-full:wharf and the HX tests in package sim.
 func TestWharfExpressFixture(t *testing.T) {

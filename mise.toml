@@ -115,6 +115,16 @@ go test ./internal/session -count=1 -timeout=20m -run '^(TestLondonSharedExpress
 go test ./internal/remote -count=1 -timeout=20m -run '^(TestLondonSharedExpressRemoteLoads|TestLondonSharedExpressRemoteRecovery)$'
 '''
 
+[tasks."test:express-shared-compact"]
+description = "Check the local LondonFull geometry with the shared-track Express fixtures"
+run = '''
+go test -count=1 -parallel=1 -timeout=30m ./internal/scenarios -run '^(TestSharedCompactExpressFixture|TestLondonFullSharedExpressRoutes)$' || exit 1
+go test -count=1 -parallel=1 -timeout=30m ./internal/sim -run '^TestSharedCompactExpress$' || exit 1
+go test -count=1 -parallel=1 -timeout=30m ./internal/sim -run '^(TestEnvelopeSupportMixedSmall|TestEnvelopeReachHoldsEnvelope|TestEnvelopeMatchesReference)$/^london-full:shared-compact$' || exit 1
+go test -count=1 -parallel=1 -timeout=30m ./internal/session -run '^TestLondonSharedCompactExpress$' || exit 1
+go test -count=1 -parallel=1 -timeout=30m ./internal/remote -run '^TestLondonSharedCompactRemote$'
+'''
+
 # The qualification tests of the london-full:dedicated variant (project D)
 # under the shape clearance rule. Most of them skip under -race and with
 # -short, so check and a CI job of its own run this task. Each pattern
@@ -212,10 +222,11 @@ run = [
 ]
 
 [tasks."check:lane-session"]
-description = "Run the race tests of internal/session, test:express-shared, and test:express-wharf"
+description = "Run the session race tests and the three shared-track Express suites"
 run = [
   { task = "test:race:session" },
   { task = "test:express-shared" },
+  { task = "test:express-shared-compact" },
   { task = "test:express-wharf" },
 ]
 

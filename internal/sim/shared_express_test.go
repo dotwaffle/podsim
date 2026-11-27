@@ -71,6 +71,38 @@ func readSharedExpressProject(t *testing.T) sharedExpressProject {
 	return p
 }
 
+func readSharedCompactExpressProject(t *testing.T) sharedExpressProject {
+	t.Helper()
+	p := readExpressProject(t, "testdata/shared_compact_express_project.json.gz")
+	p.lines = []sharedExpressLine{sharedExpressBankLine}
+	return p
+}
+
+// longExpressNetworks loads the two additional London geometries for full-speed tests.
+func longExpressNetworks(t *testing.T) map[string]Network {
+	t.Helper()
+	if testing.Short() || raceEnabled {
+		return nil
+	}
+	return map[string]Network{
+		"london-full:shared-compact": readSharedCompactExpressProject(t).Network,
+		wharfExpressName:             readWharfExpressProject(t).Network,
+	}
+}
+
+func TestSharedCompactExpress(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("the mixed-fleet checks run at full speed")
+	}
+	p := readSharedCompactExpressProject(t)
+	t.Run("envelopes", func(t *testing.T) { runSharedExpressEnvelopes(t, p, sharedExpressRunTicks) })
+	t.Run("shapes", func(t *testing.T) { runSharedExpressSweep(t, p, 47) })
+	t.Run("dwell", func(t *testing.T) { runSharedExpressDwell(t, p, sharedExpressBankLine) })
+	t.Run("pickup", func(t *testing.T) {
+		runSharedExpressOccupiedPickup(t, p, "940GZZLUCHL", "940GZZLUSPU", sharedExpressBank)
+	})
+}
+
 // readExpressProject reads the fixture of a shared-track preset at path.
 func readExpressProject(t *testing.T, path string) sharedExpressProject {
 	t.Helper()

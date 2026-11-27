@@ -33,6 +33,7 @@ const soakLondonExpressPreset = "london-full:dedicated"
 // soak also run the D6 oracle at each tick. Only an explicit
 // PODSIM_SOAK_PRESETS selects it.
 const soakLondonSharedExpressPreset = "london-full:shared"
+const soakLondonPairedPreset = "london-full:shared-compact"
 
 // soakLondonWharfExpressPreset is the opt-in LondonFull Shared Express Wharf
 // preset. Rows HX10 and HX11 of the wharf qualification run it as the
@@ -43,12 +44,13 @@ const soakLondonWharfExpressPreset = "london-full:wharf"
 // soakLondonHubPreset reports whether preset is a London Express preset
 // with the hub party orders and the soak shape of the London soak row.
 func soakLondonHubPreset(preset string) bool {
-	return preset == soakLondonExpressPreset || preset == soakLondonSharedExpressPreset || preset == soakLondonWharfExpressPreset
+	return preset == soakLondonExpressPreset || preset == soakLondonSharedExpressPreset || preset == soakLondonPairedPreset || preset == soakLondonWharfExpressPreset
 }
 
 // soakSharedExpress generates the shared-track preset one time for each
 // test process. soakPreset returns a copy for each run.
 var soakSharedExpress = sync.OnceValues(scenarios.LondonFullShared.Generate)
+var soakPairedExpress = sync.OnceValues(scenarios.LondonFullPaired.Generate)
 
 // soakWharfExpress is soakSharedExpress for the wharf preset.
 var soakWharfExpress = sync.OnceValues(scenarios.LondonFullWharf.Generate)
@@ -314,7 +316,7 @@ func TestSoakExpressProject(t *testing.T) {
 			t.Errorf("rail-hub has the Express pod %s", pod.ID)
 		}
 	}
-	for _, name := range []string{soakExpressPreset, soakExpressPartiesPreset, soakLondonExpressPreset, soakLondonSharedExpressPreset, soakLondonWharfExpressPreset} {
+	for _, name := range []string{soakExpressPreset, soakExpressPartiesPreset, soakLondonExpressPreset, soakLondonSharedExpressPreset, soakLondonPairedPreset, soakLondonWharfExpressPreset} {
 		if slices.Contains(strings.Split(soakDefaultPresets, ","), name) {
 			t.Errorf("the default presets %q hold the Express project %s", soakDefaultPresets, name)
 		}

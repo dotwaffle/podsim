@@ -131,7 +131,20 @@ func TestLondonSharedExpressRemoteRecovery(t *testing.T) {
 	if testing.Short() {
 		t.Skip("the shared-track Express frames are large")
 	}
-	config, err := scenarios.GenerateLondonFullVariant(scenarios.LondonFullShared)
+	checkSharedExpressRemoteRecovery(t, scenarios.LondonFullShared)
+}
+
+func TestLondonSharedCompactRemote(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("the mixed-fleet checks run at full speed")
+	}
+	runSharedExpressLoads(t, scenarios.LondonFullPaired.Generate, map[string]string{"express-parking": "940GZZLUBNK"}, [][2]string{{"940GZZLUWLO", "940GZZLUBNK"}})
+	checkSharedExpressRemoteRecovery(t, scenarios.LondonFullPaired)
+}
+
+func checkSharedExpressRemoteRecovery(t *testing.T, variant scenarios.LondonFullVariant) {
+	t.Helper()
+	config, err := variant.Generate()
 	if err != nil {
 		t.Fatal(err)
 	}
