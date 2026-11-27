@@ -1,0 +1,132 @@
+diff --git a/internal/session/corridor_fault_test.go b/internal/session/corridor_fault_test.go
+--- a/internal/session/corridor_fault_test.go
++++ b/internal/session/corridor_fault_test.go
+@@ -59 +59 @@
+-	if arm != "control" && arm != "berth" && arm != "lane" {
++	if arm != "control" && arm != "berth" && arm != "lane" && arm != "reserve" && arm != "local" {
+@@ -105 +105 @@
+-				fmt.Fprintf(out, "offer\t%d\t%d\t%d\t%s\n", tick, offered, id, event.Options.Service)
++				fmt.Fprintf(out, "offer\t%d\t%d\t%d\t%s\t%s\t%s\t%d\n", tick, offered, id, event.Options.Service, event.Options.From, event.Options.To, event.Options.PartySize)
+@@ -108,0 +109,3 @@
++			if reserved, _ := s.StudyReservedPod(); reserved.ID != "" && (reserved.Activity != sim.Idle || reserved.StationID != "940GZZLUBNK" || reserved.BerthID == "" || reserved.Occupied || reserved.Speed != 0) {
++				t.Fatalf("reserve moved or boarded at tick %d: %+v", tick, reserved)
++			}
+@@ -130,0 +134,9 @@
++			if p.Class == sim.ExpressClass && (p.LaneID == "london-link-100-ab-1" || p.LaneID == "london-link-100-ba-1") {
++				riders := 0
++				for _, r := range v.Riders {
++					if !r.Completed {
++						riders += r.PartySize
++					}
++				}
++				fmt.Fprintf(out, "cross\t%d\t%s\t%s\t%d\n", second, p.ID, p.LaneID, riders)
++			}
+@@ -153 +165 @@
+-				if arm == "lane" {
++				if arm == "lane" || arm == "reserve" || arm == "local" {
+@@ -163,0 +176,3 @@
++					if arm == "reserve" || arm == "local" {
++						s.StudyBankReserve(true)
++					}
+@@ -167,0 +183,7 @@
++					var released string
++					if arm == "reserve" || arm == "local" {
++						pod, at := s.StudyReservedPod()
++						released = pod.ID
++						t.Logf("reserve pod=%q captured_tick=%d released_tick=%d berth=%q", pod.ID, at, tick, pod.BerthID)
++						s.StudyBankReserve(false)
++					}
+@@ -169,0 +192,13 @@
++					}
++					if arm == "local" {
++						waiting, unassigned := 0, 0
++						for _, r := range state.Pending {
++							if r.Service == sim.ExpressServiceChoice && r.From == "940GZZLUBNK" {
++								waiting++
++								if r.PodID == "" {
++									unassigned++
++								}
++							}
++						}
++						order := s.StudyBindBankPickup(released)
++						t.Logf("Bank pickup pod=%s order=%d waiting=%d unassigned=%d", released, order, waiting, unassigned)
+diff --git a/internal/sim/simulation.go b/internal/sim/simulation.go
+--- a/internal/sim/simulation.go
++++ b/internal/sim/simulation.go
+@@ -282 +282,2 @@
+-	routeVersion uint64
++	studyReserved bool
++	routeVersion  uint64
+@@ -377,0 +379,3 @@
++	studyReserveActive bool
++	studyReserve       *vehicle
++	studyReserveTick   int64
+@@ -888,0 +893 @@
++	s.studySelectReserve()
+@@ -968,0 +974,60 @@
++
++// StudyBankReserve activates the temporary reserve or releases the pod.
++func (s *Simulation) StudyBankReserve(active bool) {
++	s.studyReserveActive = active
++	if active {
++		s.studySelectReserve()
++	} else if s.studyReserve != nil {
++		s.studyReserve.studyReserved = false
++		s.studyReserve = nil
++	}
++}
++
++func (s *Simulation) studySelectReserve() {
++	if !s.studyReserveActive || s.studyReserve != nil {
++		return
++	}
++	for i := range s.vehicles {
++		v := &s.vehicles[i]
++		if v.Pod.Class != ExpressClass || v.Pod.Activity != Idle || v.Pod.StationID != "940GZZLUBNK" || v.Pod.BerthID == "" {
++			continue
++		}
++		if v.RidersAboard() != 0 || !v.inService() || s.assigned(v.Pod.ID) || v.RelocatingTo != "" {
++			continue
++		}
++		v.studyReserved = true
++		s.studyReserve = v
++		s.studyReserveTick = s.tick
++		return
++	}
++}
++
++// StudyReservedPod reads the pod and the tick at which it became idle at Bank.
++func (s *Simulation) StudyReservedPod() (Pod, int64) {
++	if s.studyReserve == nil {
++		return Pod{}, 0
++	}
++	return s.studyReserve.Pod, s.studyReserveTick
++}
++
++// StudyBindBankPickup gives the released pod the oldest eligible unassigned Bank party.
++func (s *Simulation) StudyBindBankPickup(id string) int {
++	v := s.findVehicle(id)
++	if v == nil || !v.inService() || v.Pod.Activity != Idle || v.Pod.StationID != "940GZZLUBNK" || s.assigned(id) {
++		return 0
++	}
++	for i := range s.waiting {
++		trip := &s.waiting[i]
++		r := trip.request
++		if r.PodID != "" || r.Service != ExpressServiceChoice || r.legOrigin() != v.Pod.StationID || trip.excludes(id) {
++			continue
++		}
++		if !s.podFitsRequest(v, r) || !s.pickupAccess(v, r) {
++			continue
++		}
++		assignPickup(trip, v)
++		trip.route, trip.destination = nil, Berth{}
++		return r.ID
++	}
++	return 0
++}
+diff --git a/internal/sim/service_withdrawal.go b/internal/sim/service_withdrawal.go
+--- a/internal/sim/service_withdrawal.go
++++ b/internal/sim/service_withdrawal.go
+@@ -19 +19 @@
+-	return v.withdrawn == 0
++	return v.withdrawn == 0 && !v.studyReserved

@@ -55,6 +55,51 @@ The traces do not identify a reservation change that would restore the lost trip
 This test isolates one fault on the current layout.
 The mixed-incident release runs include other faults and emergencies.
 
+## Holding one Express pod at Bank
+
+On the same two schedules, the reserve cases held the first available empty Express pod in a Bank passenger berth during the lane fault.
+The pod occupied one of Bank's two passenger berths for 536 s on seed 3 and 597 s on seed 4.
+At clearance, one case returned it to ordinary dispatch (`reserve`).
+The other offered it to the oldest eligible Bank party without an assigned pod (`local`).
+There were 14 unassigned Bank parties at clearance on seed 3 and 11 on seed 4.
+Both cases used the existing fleet, boarding times, and track rules.
+
+| Seed | Dispatch at clearance | First loaded return after clearance | Passengers on that pod | Loaded returns in first 5 min |
+| ---: | --- | ---: | ---: | ---: |
+| 3 | No reserve | 248 s | 19 | 1 |
+| 3 | Release to ordinary dispatch | 249 s | 20 | 1 |
+| 3 | Assign a Bank party first | 50 s | 20 | 2 |
+| 4 | No reserve | 207 s | 18 | 1 |
+| 4 | Release to ordinary dispatch | 50 s | 20 | 3 |
+| 4 | Assign a Bank party first | 50 s | 20 | 3 |
+
+On seed 3, ordinary dispatch sent the reserve back empty after 28 s.
+Assigning a Bank party at clearance put 20 passengers on the return lane 198 s earlier than the first loaded return without a reserve.
+On seed 4, both release rules put 20 passengers on the lane 157 s earlier.
+
+The one-hour results below count passengers who reached their destination.
+Mean waits weight each party by its size and include elapsed time for passengers still waiting.
+
+| Seed | Dispatch at clearance | Waterloo to Bank completed | Mean wait (s) | Bank to Waterloo completed | Mean wait (s) | Ordinary completed |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 3 | No reserve | 1,162 | 761.3 | 490 | 514.6 | 452 |
+| 3 | Release to ordinary dispatch | 1,178 | 773.5 | 480 | 509.7 | 450 |
+| 3 | Assign a Bank party first | 1,254 | 738.5 | 480 | 498.0 | 450 |
+| 4 | No reserve | 1,272 | 764.1 | 463 | 510.8 | 464 |
+| 4 | Release to ordinary dispatch | 1,141 | 826.2 | 460 | 599.7 | 463 |
+| 4 | Assign a Bank party first | 1,141 | 826.2 | 460 | 599.7 | 463 |
+
+Keep the current dispatch rule for this fault.
+Assigning the reserve to a Bank party reduced the initial service gap on both schedules, but its effect over the hour depended on the schedule.
+On seed 3, 82 more Express passengers finished overall.
+On seed 4, 134 fewer finished, including 131 traveling from Waterloo, and mean passenger wait rose in both directions.
+The comparison covers one fault location and a reserve held in a passenger berth.
+
+All six runs passed the state, order balance, and lateral body checks on every tick.
+The two no-reserve runs reproduced the previous lane-fault boarding and completion records.
+The [service measurements](../measurements/bank-reserve-service.csv) include directional party counts and waits at clearance, five and fifteen minutes later, and at the hour.
+The [crossing measurements](../measurements/bank-reserve-crossings.csv) record empty and loaded Express traffic in both directions.
+
 ## Workload and measurements
 
 Each case runs the current `london-full:shared-compact` layout for one simulated hour.
@@ -103,3 +148,8 @@ done
 
 The control writes the target pod, order, berth, and trigger times for the other two cases.
 Each case logs the SHA-256 of its offer schedule and writes a tab-separated event trace.
+
+To reproduce the Bank reserve comparison, start a scratch checkout at `a07be31d` and apply the same measurement patch.
+Then apply the [Bank reserve patch](../../tools/londonfull/bank_reserve_study.patch) from this revision with `git apply --unidiff-zero`.
+Use the same command and output directory setup above with the arms `control lane reserve local`, in that order.
+The trace adds the origin, destination, and size of each offer and the number of passengers on each Express pod observed on the first corridor segment.
