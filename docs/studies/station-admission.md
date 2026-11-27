@@ -366,6 +366,50 @@ All ten samples delivered between 59.97 and 60.03 simulated seconds per wall sec
 
 The desktop Chrome check and maintainer acceptance of these measurements remain pending.
 
+### Timing of the adopted Wharf layout
+
+At `1307ab1f`, Wharf passed the three-seed incident timing comparison and the cold and warm latency checks.
+It missed the HX12 median limit with four simultaneous emergencies in both the first batch and an isolated repeat.
+These measurements cover the 60 m Waterloo extension.
+The [original Wharf qualification](../contracts/express-wharf-qualification-proposal.md) records the earlier geometry separately.
+
+The timing test ran Wharf, dedicated, then shared in one process with two Go processors, a 6 GiB memory cap, and zero swap.
+Each seed ran for 0.1 simulated hours plus the clear window, with one incident run and its own reference.
+The median limit is 10% above the reference median, and the maximum is twice the reference maximum.
+
+| Layout | Seed | Median, incident / reference (µs) | Maximum, incident / reference (ms) |
+| --- | ---: | ---: | ---: |
+| Wharf | 1 | 81.77 / 82.59 | 10.65 / 8.52 |
+| Wharf | 2 | 86.58 / 84.04 | 9.33 / 7.86 |
+| Wharf | 3 | 93.71 / 89.82 | 15.12 / 14.88 |
+| Dedicated | 1 | 101.63 / 99.52 | 19.69 / 17.40 |
+| Dedicated | 2 | 157.42 / 97.79 | 218.26 / 41.17 |
+| Dedicated | 3 | 168.24 / 158.96 | 39.79 / 27.94 |
+| Shared | 1 | 133.74 / 131.38 | 46.50 / 273.90 |
+| Shared | 2 | 135.79 / 133.77 | 29.30 / 48.77 |
+| Shared | 3 | 143.21 / 138.48 | 38.43 / 357.63 |
+
+Dedicated seed 2 exceeded both limits.
+All three dedicated seeds passed when repeated in a fresh process.
+Seed 2 then measured 99.82 / 92.13 µs at the median and 12.12 / 8.72 ms at the maximum.
+
+All 12 cold and warm latency cases passed the 50 ms limit.
+The last column shows the slowest step across the four runs at the maximum emergency count.
+
+| Layout | Slowest sampled tick, cold / warm (ms) | Slowest emergency choice, cold / warm (ms) | Slowest tick at maximum emergencies (ms) |
+| --- | ---: | ---: | ---: |
+| Wharf | 0.93 / 3.53 | 2.24 / 2.31 | 2.04 |
+| Dedicated | 1.01 / 4.61 | 2.37 / 3.19 | 2.07 |
+| Shared | 0.93 / 1.82 | 2.33 / 2.27 | 2.00 |
+
+The worst-case test placed four emergencies on Wharf and three on each control.
+Each run compares its median tick time with the median from the same state without the emergency records.
+The gate uses the median of those four differences.
+Wharf added 6.111 µs against a 3.897 µs allowance in the first batch.
+The isolated repeat added 5.585 µs against 3.865 µs, or 14.45% of the 38.653 µs reference median.
+The repeat missed by 1.720 µs.
+Every worst-case maximum passed its own limit, including the 2.055 ms peak on the repeat.
+
 ### Reproduce the native qualification layouts
 
 Use a temporary checkout of `7780936e` to reproduce the original comparison.
