@@ -452,4 +452,5 @@ var digestExtensions = []digestExtension{
 	{n: 13, path: "Project.Network.ManeuverGroups"},
 	{n: 14, path: "Project.Network.Depots"},
 	{n: 15, path: "Project.GeneratedOrderConsent"},
+	{n: 18, path: "Project.GeneratedExpress"},
 }

@@ -498,3 +498,74 @@ func TestGeneratedConsentDigest(t *testing.T) {
 		}
 	}
 }
+
+// TestGeneratedExpressChoice checks the directed preference and consent on
+// the first offer after startup and again after restoring the session.
+func TestGeneratedExpressChoice(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		enabled bool
+		consent sim.SharingConsent
+		reverse bool
+		service string
+	}{
+		{"matching shared trip", true, sim.SharedConsent, false, "harbor-market"},
+		{"private trip", true, sim.PrivateConsent, false, ""},
+		{"implicit private trip", true, "", false, ""},
+		{"preference off", false, sim.SharedConsent, false, ""},
+		{"return trip", true, sim.SharedConsent, true, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := expressConsumerProject(t)
+			p.GeneratedExpress, p.GeneratedOrderConsent = tc.enabled, tc.consent
+			second := p.ExpressServices[0]
+			second.ID = "second"
+			p.ExpressServices = append(p.ExpressServices, second)
+			s, err := NewWithProject(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(s.Close)
+			run := lifecycleRun{session: s}
+			for _, restart := range []bool{false, true} {
+				if restart {
+					run.restart(t)
+				}
+				from, to := "harbor", "market"
+				if tc.reverse {
+					from, to = to, from
+				}
+				s = run.session
+				id, err := s.demand.submit(s.simulation, from, to)
+				if err != nil {
+					t.Fatal(err)
+				}
+				r := generatedRequest(t, s.simulation, id)
+				if r.ServiceID != tc.service || (r.Service == sim.ExpressServiceChoice) != (tc.service != "") {
+					t.Fatalf("restart=%t order %d service %q ID %q, want ID %q", restart, id, r.Service, r.ServiceID, tc.service)
+				}
+			}
+		})
+	}
+}
+
+func generatedRequest(t *testing.T, simulation *sim.Simulation, id int) sim.Request {
+	t.Helper()
+	state := simulation.MetricsSnapshot()
+	for _, r := range state.Pending {
+		if r.ID == id {
+			return r
+		}
+	}
+	for _, pod := range state.Vehicles {
+		for _, r := range pod.Riders {
+			if r.ID == id {
+				return r
+			}
+		}
+	}
+	t.Fatalf("generated order %d is missing at tick %d", id, state.Tick)
+	return sim.Request{}
+}

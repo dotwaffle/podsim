@@ -12,6 +12,6 @@ import (
 func presetGenerators() map[string]session.PresetGenerator {
 	return map[string]session.PresetGenerator{
 		"london-central": scenarios.GenerateLondonCentral,
-		"london-full":    scenarios.GenerateLondonFull,
+		"london-full":    scenarios.LondonFullPaired.Generate,
 	}
 }

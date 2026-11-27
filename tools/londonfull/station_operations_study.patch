@@ -1,0 +1,277 @@
+--- a/cmd/compare/run.go
++++ b/cmd/compare/run.go
+@@ -1,7 +1,9 @@
+ package main
+ 
+ import (
++	jsonv2 "encoding/json/v2"
+ 	"fmt"
++	"os"
+ 	"sync"
+ 	"time"
+ 
+@@ -350,6 +352,7 @@
+ // armRun carries the state of one configured arm from its first tick to
+ // its result.
+ type armRun struct {
++	study map[string]int
+ 	armSettings
+ 	simulation  *sim.Simulation
+ 	input       *runInput
+@@ -553,6 +556,10 @@
+ 	}
+ 	arm.metrics.observe(state)
+ 	if advancedTick%sim.TicksPerSecond == 0 {
++		if arm.study == nil {
++			arm.study = make(map[string]int)
++		}
++		arm.simulation.StudyStationSample(arm.input.scenario.focus, arm.study)
+ 		arm.metrics.waits.sampleWaits(state.Vehicles)
+ 		arm.metrics.platoon.sample(state.Vehicles, arm.simulation.LinkedPods())
+ 	}
+@@ -580,6 +587,27 @@
+ 	}
+ 	metrics.observe(state)
+ 	requests := requestTimeStats(simulation.RequestTimings(), state)
++	for _, pass := range simulation.NodePasses() {
++		if pass.Node == input.scenario.focus+"-exit" {
++			arm.study["exit_passes"]++
++			if arm.study["exit_passes"] == 4 {
++				arm.study["fourth_exit_tick"] = int(pass.Tick)
++			}
++			if pass.Tick <= arm.arrivalWindowTicks {
++				arm.study["exit_passes_during_offers"]++
++			}
++		}
++	}
++	for _, r := range simulation.RequestTimings() {
++		if r.BoardedTick > 0 && r.BoardedTick <= arm.arrivalWindowTicks {
++			arm.study["boarded_during_offers"]++
++		}
++	}
++	payload, err := jsonv2.Marshal(arm.study)
++	if err != nil {
++		panic(err)
++	}
++	fmt.Fprintf(os.Stderr, "study %s %d %s %s %s\n", input.pattern, input.seed, input.platoonPolicy, input.scheduleID, payload)
+ 	peakNodePasses, peakNode := peakNodeFlow(simulation.NodePasses())
+ 	burstSize := 1
+ 	if isBurstPattern(input.pattern) {
+--- a/cmd/compare/schedule.go
++++ b/cmd/compare/schedule.go
+@@ -370,6 +370,9 @@
+ 			tick = input.intervalTicks + int64(i/input.burstSize)*int64(input.burstSize)*input.intervalTicks
+ 		}
+ 		origin, destination := demandPair(rng, input)
++		if input.pattern == "hub-burst" && os.Getenv("STUDY_MIXED") == "1" && i%2 == 1 {
++			origin, destination = destination, origin
++		}
+ 		requests = append(requests, scheduledRequest{tick: tick, origin: origin, destination: destination})
+ 	}
+ 	return requests
+@@ -408,6 +411,9 @@
+ 		destinations := without(input.passengers, origin)
+ 		return origin, destinations[rng.Intn(len(destinations))]
+ 	case "hub-burst":
++		if to := os.Getenv("STUDY_WAVE_TO"); to != "" {
++			return input.focus, to
++		}
+ 		destinations := without(input.passengers, input.focus)
+ 		return input.focus, destinations[rng.Intn(len(destinations))]
+ 	default:
+--- a/internal/sim/simulation.go
++++ b/internal/sim/simulation.go
+@@ -279,7 +279,9 @@
+ }
+ 
+ type vehicle struct {
+-	routeVersion uint64
++	studyRefusal     resource
++	studyRefusalTick int64
++	routeVersion     uint64
+ 	// window holds the last route window of PresentationSnapshot.
+ 	window       routeWindowCache
+ 	stationPhase stationPhaseCheck
+@@ -375,6 +377,7 @@
+ // prepared network, other simulations and clones share it, and no code
+ // changes it.
+ type Simulation struct {
++	studyHeldTicks int
+ 	*networkIndexes
+ 	platooningState
+ 	experimentRecords
+@@ -855,7 +858,7 @@
+ 		if v.faulted {
+ 			continue
+ 		}
+-		if v.phaseTicks > 0 {
++		if v.phaseTicks > 0 && !studyDoorDelay(v, s.tick) && !s.studyHoldForPartner(v) {
+ 			v.phaseTicks--
+ 		}
+ 		if v.Pod.Activity == Unloading && v.phaseTicks == 0 {
+--- a/internal/sim/traffic.go
++++ b/internal/sim/traffic.go
+@@ -815,6 +815,7 @@
+ 	if s.reportIncident(v, owner) {
+ 		return
+ 	}
++	v.studyRefusal, v.studyRefusalTick = r, s.tick
+ 	v.Pod.BlockedBy = owner.String()
+ 	switch r.kind {
+ 	case berthResource:
+--- /dev/null
++++ b/internal/sim/station_operations_study.go
+@@ -0,0 +1,153 @@
++package sim
++
++import (
++	"os"
++	"strings"
++)
++
++var studySlowDoors = os.Getenv("STUDY_SLOW_DOORS")
++
++// Return extra boarding ticks for a one-party study load.
++func studyExtraDoorTicks(r Request) int64 {
++	switch studySlowDoors {
++	case "1":
++		if r.ID%5 == 0 {
++			return 9 * TicksPerSecond
++		}
++	case "ultra":
++		// One passenger: 10 s door opening plus 4.4 s boarding, less
++		// the stock 3 s Compact boarding phase.
++		return 114 * TicksPerSecond / 10
++	}
++	return 0
++}
++
++func studyDoorDelay(v *vehicle, tick int64) bool {
++	if v.Pod.Activity != Boarding || len(v.Riders) != 1 {
++		return false
++	}
++	r := v.Riders[0]
++	return tick-r.BoardedTick <= studyExtraDoorTicks(r)
++}
++
++// StudyStationSample records one second at the focus station. On each inbound
++// road, only the lead vehicle contributes a first-blocker sample.
++func (s *Simulation) StudyStationSample(focus string, counts map[string]int) {
++	counts["pair_hold_ticks"] = s.studyHeldTicks
++	heads := make(map[string]*vehicle)
++	movingAisles := make(map[string]bool)
++	reverse := 0
++	arriving := false
++	idle := false
++	pending := 0
++	for _, trip := range s.waiting {
++		if trip.request.From == focus {
++			pending++
++		}
++	}
++	for i := range s.vehicles {
++		v := &s.vehicles[i]
++		p := v.Pod
++		if p.StationID == focus && p.Activity == Idle {
++			idle = true
++		}
++		if v.link.leader != 0 && p.Activity == Traveling && len(v.Riders) > 0 && v.Riders[0].From == focus && !strings.HasPrefix(p.LaneID, focus+"-") {
++			counts["linked_away_follower_seconds"]++
++		}
++		if !strings.HasPrefix(p.LaneID, focus+"-") {
++			continue
++		}
++		if strings.HasPrefix(p.LaneID, focus+"-road-in-") {
++			if h := heads[p.LaneID]; h == nil || p.LaneDistance > h.Pod.LaneDistance {
++				heads[p.LaneID] = v
++			}
++		}
++		if p.Activity != Traveling {
++			continue
++		}
++		if strings.HasPrefix(p.LaneID, focus+"-aisle-") && p.Speed > 0.1 {
++			tail := strings.TrimPrefix(p.LaneID, focus+"-aisle-")
++			aisle, part, _ := strings.Cut(tail, "-")
++			if part != "leave" && part != "approach" {
++				movingAisles[aisle] = true
++				if p.StationPhase == AccessingBerth {
++					arriving = true
++				}
++			}
++			if strings.HasPrefix(part, "bay-") && strings.Contains(part, "-out-") {
++				reverse++
++			}
++		}
++		if p.Occupied && (p.StationPhase == DepartingBerth || p.StationPhase == ExitingStation) {
++			counts["occupied_departure_pod_seconds"]++
++			if v.link.leader != 0 {
++				counts["linked_departure_follower_seconds"]++
++			}
++		}
++	}
++	if reverse > 0 && arriving && len(movingAisles) > 1 {
++		counts["overlapping_reverse_arrival_seconds"]++
++	}
++	if reverse >= 2 {
++		counts["overlapping_reverse_seconds"]++
++	}
++	if len(movingAisles) >= 2 {
++		counts["overlapping_aisle_seconds"]++
++	}
++	if pending > 0 {
++		counts["pending_origin_seconds"]++
++		if !idle {
++			counts["no_idle_at_origin_seconds"]++
++		}
++	}
++	for _, v := range heads {
++		if v.Pod.Speed >= 0.1 || v.studyRefusalTick != s.tick {
++			continue
++		}
++		counts["head_"+[...]string{"berth", "node", "track", "junction"}[v.studyRefusal.kind]]++
++	}
++}
++
++var studyPairOrigin = os.Getenv("STUDY_PAIR_AT")
++
++// Wait at most five seconds for a boarding neighbor taking the same outgoing
++// guideway. Only earlier boarders wait. Both still request ordinary admission.
++func (s *Simulation) studyHoldForPartner(v *vehicle) bool {
++	if studyPairOrigin == "" || v.phaseTicks != 1 || v.Pod.Activity != Boarding || v.Pod.StationID != studyPairOrigin || len(v.Riders) != 1 {
++		return false
++	}
++	ready := func(p *vehicle) int64 {
++		r := p.Riders[0]
++		tick := r.BoardedTick + int64(boardingPhase(p.Pod.Class, r.PartySize))
++		tick += studyExtraDoorTicks(r)
++		return tick
++	}
++	firstLink := func(p *vehicle) string {
++		for _, l := range p.Route {
++			if strings.HasPrefix(l.ID, "london-link-") {
++				return l.ID
++			}
++		}
++		return ""
++	}
++	a := ready(v)
++	if s.tick >= a+5*TicksPerSecond {
++		return false
++	}
++	outgoing := firstLink(v)
++	if outgoing == "" {
++		return false
++	}
++	for i := range s.vehicles {
++		w := &s.vehicles[i]
++		if w == v || w.Pod.Activity != Boarding || w.Pod.StationID != v.Pod.StationID || len(w.Riders) != 1 {
++			continue
++		}
++		b := ready(w)
++		if a < b && s.tick < b && b <= a+5*TicksPerSecond && firstLink(w) == outgoing {
++			s.studyHeldTicks++
++			return true
++		}
++	}
++	return false
++}

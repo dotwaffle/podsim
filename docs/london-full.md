@@ -15,9 +15,28 @@ mise run scenario -- -preset london-full -output /tmp/podsim-london-full.json
 
 The generator uses compact JSON when indented output would exceed the project file limit.
 The output can then be supplied to `serve -project` or opened in the editor.
-Its display name is `LondonFull`.
-The `-express` flag selects an Express variant of the preset: `none` (the default), `dedicated`, `shared`, `wharf`, or `hubs`.
+The command and the editor load `LondonFull Shared Express (paired berths)`, with bidirectional Waterloo to Bank service on shared track.
+The 287 ordinary stations with two or three berths use paired curved approaches.
+The [station footprint study](studies/station-footprint.md) covers the paired approaches.
+At Harrow-on-the-Hill and Battersea Power Station, the station core sits 10 meters closer to the junction to shorten the access roads.
+Together these changes save about 1,831 m² of track footprint across the two sites (see the [access road comparison](studies/station-operations.md)).
+Full Express qualification is pending for this geometry.
+The public `-express` choices are `shared-compact` (default), `shared`, `none`, `wharf`, and `hubs`.
+The capacity studies on this page use the plain network, available with `-express none`.
 This page names a variant `london-full:<variant>`, for example `london-full:shared` for `-preset london-full -express shared` (see [presets](reference.md#presets)).
+
+## Additional Express stops
+
+London Bridge and Canary Wharf are the next pair to qualify.
+Use `-express wharf` to try them now.
+The wharf release soak failed on the Bank to Waterloo arrival queue on link 100.
+The `hubs` variant also connects Waterloo to London Bridge and Canary Wharf.
+It carried about four times as many hub passengers as the same network without Express, but missed its per-line wait target in all three seeds.
+The [wharf and hubs study](studies/wharf-hubs-batch.md) identifies the Waterloo arrival as the next constraint.
+
+Paddington and Liverpool Street also have a tested shared-track route.
+Only 14 of 3,600 AM peak offers matched that pair in the [generated-order study](studies/generated-express.md).
+Victoria to Oxford Circus and King's Cross St. Pancras to Liverpool Street are further candidates in the [demand ranking](design/london-hubs-d8-d9.md).
 
 ## Source and demand
 
@@ -44,7 +63,8 @@ The converter and provenance retain exact totals before rounding.
 
 ## Capacity and geometry
 
-The default has 327 pods, 770 berths, 5,740 nodes, and 9,024 lanes.
+The local default has 343 pods, 734 passenger berths, 52 parking berths, 4,498 nodes, and 7,797 lanes.
+The plain network used in the capacity studies has 327 pods, 770 berths, 5,740 nodes, and 9,024 lanes.
 Each passenger site starts with one pod and two berths.
 A Compact station has four bays in place of its berths.
 The three existing Parking facilities are depots, each with six pods and 12 slots.
@@ -75,21 +95,23 @@ All generated capacity variants must pass normal project and layout validation.
 
 ### Station shape
 
-Each passenger station that is not a Compact station is tight.
-The diverge and the merge are 80 meters from the junction and 30 meters to each side of the station axis.
+In the plain network, ordinary passenger stations have the tight row layout.
+The local `shared-compact` default replaces those rows at 287 stations with independent curved approaches on both sides of the through lane.
+In the plain network, the diverge and the merge are 80 meters from the junction and 30 meters to each side of the station axis.
 The arrival and departure lanes are 25 meters to each side of the axis, so the through lane is 50 meters long.
 The entry is 25 meters past the throat, so the lane from the diverge to the entry is 25.5 meters long.
-The first berth row is 25 meters past the entry, and the berth pitch is 25 meters.
+At stations with the original rows, the first berth row is 25 meters past the entry, and the berth pitch is 25 meters.
 Each of these parts is equal to the 25-meter minimum berth pitch of the generator.
 A Compact station keeps the shape that the station scale sets, and the Parking facilities keep their shape.
 The maintainer made the tight shape the default on November 16, 2026, after the [tight station study](studies/station-scale.md#tight-stations).
+The [station footprint study](studies/station-footprint.md) measures closer independent berths and parallel Compact aisles.
 
 `-wide-stations` gives each such station the shape that `-station-scale` and `-berth-pitch` set.
 The network SHA-256 is the `network_sha256` value of the summary line.
 
 | Flags | Shape | Network SHA-256 | Soft conflicts |
 | --- | --- | --- | ---: |
-| none, the default | Tight | `03d04786f72780fe4e0e1a65ee90eefcb8e20fc78ddd0c2b0600556cbea79ec5` | 0 |
+| `-express none` | Tight | `03d04786f72780fe4e0e1a65ee90eefcb8e20fc78ddd0c2b0600556cbea79ec5` | 0 |
 | `-wide-stations` | Station scale 0.5, the default before November 16, 2026 | `413119c9bd469ccc50ab755683a6bcc1f27eb78ac5d6b1105b142a482f48b9d3` | 1 |
 | `-berth-pitch 50` | Tight, the flags of the study | `9503e65cd30cbe9b861552ec9d96e76b939b0be9e744b7ff85105ddd9ea2e0ec` | 0 |
 
@@ -394,8 +416,8 @@ These checks do not establish a sustainable demand rate.
 
 The project limits admit 12,000 nodes, 20,000 lanes, 600 stations, 1,000 pods, 400,000 flows, and 32 MiB of project JSON.
 Express projects retain their separate 600-pod limit.
-The default compact project JSON has 5,661,974 bytes.
-The default indented export has 14,991,173 bytes.
+The plain project uses 5,661,974 bytes of compact JSON and 14,991,173 bytes of indented JSON.
+The local default uses 14,587,392 bytes of indented JSON.
 The saved-state cap is 128 MiB.
 The plain and Express saved-state and full-stream byte proofs include completed history and the independent project and topology caps.
 Stream JSON is capped at 64 MiB, with 32,832 bytes of gzip overhead; HTTP state has a separate 128 MiB cap.

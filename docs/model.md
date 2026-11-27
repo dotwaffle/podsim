@@ -91,6 +91,8 @@ A party rides alone unless it consents to share, and the consent comes from diff
 | Traffic demo | Always private. The demo is a fixed script. |
 | Compare command | The `-sharing-consent` flag, which ignores `generatedOrderConsent`. |
 
+With `generatedExpress` on, a generated party with shared consent requests the first service in project order that matches its origin and destination.
+A private party or a party without a matching service requests an on-demand trip.
 Consent alone does not pool anyone, because the project must also allow it.
 By default, each party uses one pod.
 The project setting `sharedRidePartyLimit`, from 2 to 8, lets waiting parties join a pod that is still boarding at their origin, when each party in the pod has shared consent.

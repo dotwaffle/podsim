@@ -1017,6 +1017,7 @@ const (
 // demandRunRules gives a rule for each demandRun field that holds references.
 var demandRunRules = map[string]demandCloneRule{
 	"daily":      demandShare,
+	"express":    demandShare,
 	"railOffers": demandShare, "serviceOffers": demandShare, "connections": demandCopy,
 	"pcg": demandCopy, "rng": demandCopy,
 	"passenger": demandShare, "profileFlows": demandShare, "pickupWeights": demandShare,
@@ -1074,7 +1075,10 @@ func TestDemandRunFieldsHaveCloneRules(t *testing.T) {
 		}
 	}
 	config := profileDemandProject()
-	original := newDemand(demandInput{config: config.Demand, network: config.Network, profiles: config.DemandProfiles})
+	original := newDemand(demandInput{
+		config: config.Demand, network: config.Network, profiles: config.DemandProfiles,
+		express: []sim.ExpressService{{ID: "harbor-market", From: "harbor", To: "market"}},
+	})
 	clone := original.clone()
 	source, copied := reflect.ValueOf(original), reflect.ValueOf(clone)
 	for name, rule := range demandRunRules {

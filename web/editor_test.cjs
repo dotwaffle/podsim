@@ -4193,7 +4193,7 @@ function goWorker() {
 test("the LondonFull draft passes the Go model and the history", needsGo, async () => {
   const { createClient, createHistory } = require("./editor-model.js");
   const text = generatedFile("london-full");
-  assert.ok(text.length > 14 * 1024 * 1024 && text.length < 32 * 1024 * 1024, `the project has ${text.length} bytes`);
+  assert.ok(text.length > 13 * 1024 * 1024 && text.length < 32 * 1024 * 1024, `the project has ${text.length} bytes`);
   const client = createClient({ makeWorker: goWorker });
   const started = Date.now();
   const scenario = ownTestDraft(editor.parseDocument(text).scenario);
@@ -4210,12 +4210,13 @@ test("the LondonFull draft passes the Go model and the history", needsGo, async 
   await history.reset(history.value);
   const before = history.value.scenario.name;
   await history.replace({ scenario: { ...scenario, ...normalized.change.patch }, background: null }, true);
-  assert.equal(history.value.scenario.name, "LondonFull");
+  assert.equal(history.value.scenario.name, "LondonFull Shared Express (paired berths)");
   await history.flush();
   await history.undo();
   assert.equal(history.value.scenario.name, before);
   await history.redo();
-  assert.equal(history.value.scenario.network.stations.length, 309 + 3);
+  assert.equal(history.value.scenario.network.stations.length, 309 + 3 + 1);
+  assert.equal(history.value.scenario.expressServices.length, 2);
   assert.deepEqual(fatal, []);
   client.close();
   console.info(`LondonFull: ${text.length} bytes, validate and checks ${validated - started} ms, normalize ${normalizedAt - validated} ms, history ${Date.now() - normalizedAt} ms`);
@@ -4707,11 +4708,23 @@ function scalarEditor(config) {
     toast: (text) => page.toasts.push(text), setScalarValue() {}, renderDemand() {}, renderFleet() {}, renderHistoryButtons() {}, renderApply() {}, restorePendingInputs() {},
   };
   page.edit = async (value, field = "generatedOrderConsent") => {
-    editorFunction("  function cancelPendingEdits() {", "queueScalarEdit", deps)(field, { type: "select-one", value });
+    const input = typeof value === "boolean" ? { type: "checkbox", checked: value } : { type: "select-one", value };
+    editorFunction("  function cancelPendingEdits() {", "queueScalarEdit", deps)(field, input);
     await page.pending.catch(() => {}); await tick();
   };
   return page;
 }
+
+test("the generated Express checkbox survives export and keeps passenger consent", needsGo, async () => {
+  const page = scalarEditor(connectedScenario());
+  for (const enabled of [true, false]) {
+    await page.edit(enabled, "generatedExpress");
+    const saved = editor.parseDocument(editor.serializeDocument(page.config)).scenario;
+    assert.equal(saved.generatedExpress, enabled);
+    assert.equal(saved.generatedOrderConsent, undefined);
+  }
+  assert.deepEqual(page.toasts, []);
+});
 
 test("the generated passengers select writes the member, and Private deletes it from the draft and the export", needsGo, async () => {
   const absent = connectedScenario(), baseline = editor.serializeDocument(absent);

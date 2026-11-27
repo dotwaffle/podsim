@@ -258,3 +258,60 @@ func TestPairTwoStudySites(t *testing.T) {
 		}
 	}
 }
+
+// TestPaddingtonHubsProject adds the PA2 parking and both services to the
+// network from TestPaddingtonHubsGeometry. It writes the checked project for the session study.
+func TestPaddingtonHubsProject(t *testing.T) {
+	dir := os.Getenv("PODSIM_PADDING_DIR")
+	if dir == "" {
+		t.Skip("set PODSIM_PADDING_DIR to the output directory of TestPaddingtonHubsGeometry")
+	}
+	c, err := GenerateLondonFullVariant(LondonFullHubs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "combined-network.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Network sim.Network `json:"network"`
+	}
+	if err = jsonv2.Unmarshal(raw, &file); err != nil {
+		t.Fatal(err)
+	}
+	c.Network = file.Network
+	const paddington, liverpool = "940GZZLUPAC", "940GZZLULVT"
+	for _, pair := range [][2]string{{paddington, liverpool}, {liverpool, paddington}} {
+		c.ExpressServices = append(c.ExpressServices, sim.ExpressService{
+			ID: "xs-" + pair[0][8:] + "-" + pair[1][8:], From: pair[0], To: pair[1], Class: sim.ExpressClass, PartyLimit: 20,
+		})
+	}
+	// London Bridge already owns the xq berth and lane IDs.
+	parking := pairTwoSites[1].parking()
+	parking.comb = expressComb{id: "express-parking-pac", name: "Express Parking Paddington", prefix: "xr", plane: "xr-parking"}
+	parking.pods = "express-pac"
+	if err = addSharedTrackParking(&c, parking); err != nil {
+		t.Fatal(err)
+	}
+	source, err := decodeLondonFullSource()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = layoutError(c.Network, auditLondonLayout(c.Network, sharedTrackLayoutInput(source, sharedTrackPresetParking()))); err != nil {
+		t.Fatal(err)
+	}
+	if err = project.Validate(c); err != nil {
+		t.Fatal(err)
+	}
+	if gaps := project.ParkingGaps(c); len(gaps) != 0 {
+		t.Fatalf("%d parking gaps", len(gaps))
+	}
+	data, err := jsonv2.Marshal(c, jsonv2.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, "combined.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

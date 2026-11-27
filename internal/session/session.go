@@ -421,7 +421,7 @@ func (s *Session) startProject(config project.Config, check *sim.NetworkCheck) e
 	s.simulation, s.project, s.epoch = simulation, owned, epoch
 	s.projectRevision, s.projectOrigin, s.generation, s.speed = 1, 1, 1, 1
 	s.simulation.SetIncidentGeneration(s.generation)
-	s.demand = newDemand(demandInput{config: owned.Demand, network: owned.Network, profiles: owned.DemandProfiles, arrivals: owned.RailArrivals, departures: owned.RailDepartures, consent: owned.GeneratedOrderConsent})
+	s.demand = newDemand(projectDemandInput(owned, owned.Demand, 0))
 	s.configureRedistribution()
 	return nil
 }
@@ -872,7 +872,7 @@ func (s *Session) apply(command Command) (outcome, error) {
 		}
 		s.simulation.SetPaused(paused)
 		s.speed = 1
-		s.demand = newDemand(demandInput{config: s.project.Demand, network: s.project.Network, profiles: s.project.DemandProfiles, arrivals: s.project.RailArrivals, departures: s.project.RailDepartures, consent: s.project.GeneratedOrderConsent})
+		s.demand = newDemand(projectDemandInput(s.project, s.project.Demand, 0))
 		s.configureRedistribution()
 		s.generation++
 		s.simulation.SetIncidentGeneration(s.generation)
@@ -899,7 +899,7 @@ func (s *Session) apply(command Command) (outcome, error) {
 		s.speed = 1
 		disabled := s.project.Demand
 		disabled.Enabled = false
-		s.demand = newDemand(demandInput{config: disabled, network: s.project.Network, profiles: s.project.DemandProfiles, arrivals: s.project.RailArrivals, departures: s.project.RailDepartures, consent: s.project.GeneratedOrderConsent})
+		s.demand = newDemand(projectDemandInput(s.project, disabled, 0))
 		s.generation++
 		s.simulation.SetIncidentGeneration(s.generation)
 		s.restore = RestoreInfo{}
@@ -957,7 +957,7 @@ func (s *Session) applyDemand(config DemandConfig, save func(project.Config) err
 			return err
 		}
 	}
-	if err := s.demand.configure(demandInput{config: config, network: s.project.Network, profiles: s.project.DemandProfiles, arrivals: s.project.RailArrivals, departures: s.project.RailDepartures, tick: s.simulation.Tick(), consent: s.project.GeneratedOrderConsent}); err != nil {
+	if err := s.demand.configure(projectDemandInput(s.project, config, s.simulation.Tick())); err != nil {
 		return err
 	}
 	s.project = updated
@@ -1023,7 +1023,7 @@ func (s *Session) applyProject(command Command) (bool, error) {
 	s.project = config
 	s.simulation = candidate
 	s.speed = 1
-	s.demand = newDemand(demandInput{config: config.Demand, network: config.Network, profiles: config.DemandProfiles, arrivals: config.RailArrivals, departures: config.RailDepartures, consent: config.GeneratedOrderConsent})
+	s.demand = newDemand(projectDemandInput(config, config.Demand, 0))
 	s.configureRedistribution()
 	s.projectRevision++
 	s.projectOrigin = s.projectRevision
@@ -1068,7 +1068,7 @@ func (s *Session) save(config project.Config) error {
 func (s *Session) configureRedistribution() {
 	demand := s.demand
 	if demand.daily == nil || demand.state.Config.Pattern != "profile-daily" {
-		demand = newDemand(demandInput{config: s.project.Demand, network: s.project.Network, profiles: s.project.DemandProfiles, arrivals: s.project.RailArrivals, departures: s.project.RailDepartures, tick: s.simulation.Tick(), consent: s.project.GeneratedOrderConsent})
+		demand = newDemand(projectDemandInput(s.project, s.project.Demand, s.simulation.Tick()))
 	}
 	// Project validation guarantees at least two passenger stations and valid settings.
 	if err := s.simulation.SetDemandWeights(demand.pickupWeights); err != nil {

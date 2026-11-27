@@ -133,7 +133,7 @@ func TestRunWarnsOfTheProjectFile(t *testing.T) {
 }
 
 // TestRunAppliesIndentedLondonFull applies the largest preset with the JSON
-// form of cmd/scenario, about 15.0 MB, with the request form of the editor.
+// form of cmd/scenario, about 15 MB, with the request form of the editor.
 func TestRunAppliesIndentedLondonFull(t *testing.T) {
 	if testing.Short() {
 		t.Skip("the test generates and applies the largest preset")
@@ -155,7 +155,7 @@ func TestRunAppliesIndentedLondonFull(t *testing.T) {
 	if err := indented.Indent(jsontext.WithIndentPrefix(""), jsontext.WithIndent("  ")); err != nil {
 		t.Fatal(err)
 	}
-	if len(indented) < 14<<20 || len(indented) > session.MaxCommandBytes {
+	if len(indented) < 13<<20 || len(indented) > session.MaxCommandBytes {
 		t.Fatalf("the indented project has %d bytes", len(indented))
 	}
 	t.Logf("compact %d bytes, indented %d bytes", len(body), len(indented))
@@ -169,7 +169,7 @@ func TestRunAppliesIndentedLondonFull(t *testing.T) {
 		Project project.Config `json:"project"`
 	}
 	doJSON(t, client, request, &live)
-	want, err := scenarios.GenerateLondonFull()
+	want, err := scenarios.LondonFullPaired.Generate()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestEditorAppliesLondonFull(t *testing.T) {
 		Project project.Config `json:"project"`
 	}
 	doJSON(t, client, request, &live)
-	want, err := scenarios.GenerateLondonFull()
+	want, err := scenarios.LondonFullPaired.Generate()
 	if err != nil {
 		t.Fatal(err)
 	}

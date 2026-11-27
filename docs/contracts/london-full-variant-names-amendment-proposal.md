@@ -20,6 +20,23 @@ The key is the name of the project in subtest names and golden files.
 `PODSIM_SOAK_PRESETS` takes the keys `london-full:dedicated`, `london-full:shared`, and `london-full:wharf`.
 The exported generators `GenerateLondonFullExpress`, `GenerateLondonFullSharedExpress`, `GenerateLondonFullSharedExpressWharf`, and `GenerateLondonFullSharedExpressWharfHubs` become `GenerateLondonFullVariant` with a variant.
 
+## Dedicated fixture
+
+On 2026-11-26 the maintainer retired the public `-express dedicated` choice.
+The comparison, soak, and qualification tools keep project D and its key `london-full:dedicated`.
+
+## Shared-track default
+
+The maintainer approved shared-track Express as the LondonFull scenario and editor default.
+The CLI accepts `-express none` for the plain network and selects it when capacity flags are given without `-express`.
+The qualification keys still identify the same projects.
+Generated orders use on-demand service unless the operator enables Express assignment.
+
+On 2026-11-27 the maintainer selected `shared-compact` as the local scenario and editor default.
+It uses the 287-station paired layout.
+The existing qualification applies to `shared`.
+Full qualification of `shared-compact` is pending.
+
 ## Contracts that name the old presets
 
 These approved contracts name an old preset, a task, or a generator:

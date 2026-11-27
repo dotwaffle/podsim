@@ -561,6 +561,8 @@ The stop limit shows only for the drop-offs mode.
 The shared ride section has a **Generated passengers** select with **Private** and **Shared**.
 **Shared** writes `generatedOrderConsent` to the project, so that generated passengers can share a pod within the party limit.
 **Private** deletes the member, so that an exported project has no trace of it.
+To send eligible generated passengers by Express, select **Shared** and check **Request matching Express services for shared generated passengers**.
+The origin and destination must match a service in that direction.
 The setting takes effect when you apply the draft, and an apply that changes only this setting resets the run, as any project apply does.
 The native client has no control for this setting.
 
@@ -790,6 +792,10 @@ When it is on a message, it goes to the first of these that exists after the run
 ### London presets
 
 The **London preset** menu loads LondonCentral or LondonFull into the draft.
+LondonFull includes Waterloo to Bank Express in both directions on shared track.
+The local default uses paired approaches at 287 smaller stations.
+Full Express qualification is pending for these approaches.
+Use `-preset london-full -express shared` in the scenario command to generate the qualified layout.
 The server generates the project when you select it, and this takes a few seconds for LondonFull.
 The editor then needs several more seconds to check the LondonFull draft and add it to the undo history.
 The draft then works as after **Import JSON**: the preset becomes the base of **Reset draft**, and **Undo** brings back the old draft.

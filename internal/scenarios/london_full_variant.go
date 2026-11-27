@@ -7,19 +7,21 @@ import (
 )
 
 // LondonFullVariant names the Express variant of the LondonFull preset. Its
-// value is the value of the -express flag of cmd/scenario.
+// public values are the choices for the -express flag of cmd/scenario.
 type LondonFullVariant string
 
 // The variants of the LondonFull preset.
 const (
 	// LondonFullNone is LondonFull without Express.
 	LondonFullNone LondonFullVariant = "none"
-	// LondonFullDedicated is the LondonFull Express preset, with dedicated
+	// LondonFullDedicated is the comparison and qualification fixture with dedicated
 	// Express lanes between Waterloo and Bank.
 	LondonFullDedicated LondonFullVariant = "dedicated"
 	// LondonFullShared is the LondonFull Shared Express preset, with Express
 	// on shared track between Waterloo and Bank.
 	LondonFullShared LondonFullVariant = "shared"
+	// LondonFullPaired uses the 287-station paired layout on shared track.
+	LondonFullPaired LondonFullVariant = "shared-compact"
 	// LondonFullWharf is the LondonFull Shared Express Wharf preset, which
 	// adds a shared-track pair between London Bridge and Canary Wharf.
 	LondonFullWharf LondonFullVariant = "wharf"
@@ -28,9 +30,9 @@ const (
 	LondonFullHubs LondonFullVariant = "hubs"
 )
 
-// LondonFullVariants returns the variants in help order.
+// LondonFullVariants returns the public variants in help order.
 func LondonFullVariants() []LondonFullVariant {
-	return []LondonFullVariant{LondonFullNone, LondonFullDedicated, LondonFullShared, LondonFullWharf, LondonFullHubs}
+	return []LondonFullVariant{LondonFullNone, LondonFullShared, LondonFullPaired, LondonFullWharf, LondonFullHubs}
 }
 
 // Key returns the name of the variant in test, soak, and golden keys:
@@ -52,6 +54,8 @@ func GenerateLondonFullVariant(v LondonFullVariant) (project.Config, error) {
 		return generateLondonFullExpress()
 	case LondonFullShared:
 		return generateLondonFullSharedExpress()
+	case LondonFullPaired:
+		return generateLondonFullPaired()
 	case LondonFullWharf:
 		return generateLondonFullSharedExpressWharf()
 	case LondonFullHubs:

@@ -13,6 +13,14 @@ A shared order needs consent from each party (`internal/sim/order_options.go:161
 This proposal adds one project setting so that a project can make its generated orders shared.
 A project that does not set it keeps today's behavior and bytes.
 
+## Generated Express service selection
+
+On 2026-11-26 the maintainer approved an opt-in comparison on Waterloo and Bank.
+The optional project member `generatedExpress` has digest extension 18 and defaults to false.
+With this preference on, a generated order with shared consent requests the first matching directed service in project order.
+All other generated orders use on-demand service.
+The preference uses the existing offer and order formats and takes no extra random draw.
+
 ## Setting
 
 The project gains one optional top-level member, beside the shared ride settings.

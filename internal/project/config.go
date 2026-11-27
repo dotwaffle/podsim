@@ -221,6 +221,8 @@ type Config struct {
 	// private orders. It is an extension field of the command digest, so a
 	// command without it keeps its digest.
 	GeneratedOrderConsent sim.SharingConsent `json:"generatedOrderConsent,omitempty" digest:"ext=15"`
+	// GeneratedExpress lets generated parties with shared consent request a matching service.
+	GeneratedExpress bool `json:"generatedExpress,omitzero" digest:"ext=18"`
 	// OnboardPickups permits shared parties to join an occupied pod at a passenger berth.
 	OnboardPickups bool `json:"onboardPickups,omitzero"`
 	// PickupReassignment enables empty-pod pickup replacement. An absent

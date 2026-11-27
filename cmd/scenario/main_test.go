@@ -115,44 +115,41 @@ func TestRunWritesRailHubPreset(t *testing.T) {
 func TestRunWithoutFlagsKeepsPresets(t *testing.T) {
 	t.Parallel()
 	tests := map[string]string{
-		"small":                     "c6cef78005b07bc1a58f277bb30655ffee1b6a0424c00cb2598b50a270b7a172",
-		"busy":                      "a3b8cc1b9397fdead60159bb2f36d83e191ef4a23aace9446279fdb9f137a921",
-		"parking-constrained":       "006dffebdd023cad179272c051dbe7f4f24fb0dbd89931f829e86c25d7aa5adc",
-		"rail-hub":                  "622c7d2a904691008a9d0309c46bdd62f1e7058b3a8f48cf0189ea3e9ab2a796",
-		"rail-hub-incidents":        "7d3d1c4309452899e666eee478b96923f39b03c32ac7903aaf16591d90167ca3",
-		"scale100":                  "b8e952d7a1ae2f0fa1cc9f2022742b54cb101ffff78771d1a96cbec4552eac0f",
-		"london-central":            "4fe988e97c3bf869c56eb6af59dd24f0885f2ab5d977eb9a91a8202acc53acc7",
-		"london-full":               "66be4a220537418a674e8a90a37e9bc8d898633f71158177faecf22b3eedbbaa",
-		"london-full -express none": "66be4a220537418a674e8a90a37e9bc8d898633f71158177faecf22b3eedbbaa",
-		"london-full:dedicated":     "9032f3535806ec1edbce9d2048efdac59191d5c0d79e8e5c6fac9b4eba95d369",
-		"london-full:shared":        "07d16bb8369f12942e43fee113e11cdc2eb4d4b8cdc4e2d1a184d4f98a6d96f8",
-		"london-full:wharf":         "f48829597bfb3c4b25cd9240607c7739afaa313fa47de6f33d145666657adaed",
-		"london-full:hubs":          "0ac33f5c9cd43aeac2303d07e6740f1bdb2002825489f069e873ea8535f6050e",
+		"small":                      "c6cef78005b07bc1a58f277bb30655ffee1b6a0424c00cb2598b50a270b7a172",
+		"busy":                       "a3b8cc1b9397fdead60159bb2f36d83e191ef4a23aace9446279fdb9f137a921",
+		"parking-constrained":        "006dffebdd023cad179272c051dbe7f4f24fb0dbd89931f829e86c25d7aa5adc",
+		"rail-hub":                   "622c7d2a904691008a9d0309c46bdd62f1e7058b3a8f48cf0189ea3e9ab2a796",
+		"rail-hub-incidents":         "7d3d1c4309452899e666eee478b96923f39b03c32ac7903aaf16591d90167ca3",
+		"scale100":                   "b8e952d7a1ae2f0fa1cc9f2022742b54cb101ffff78771d1a96cbec4552eac0f",
+		"london-central":             "4fe988e97c3bf869c56eb6af59dd24f0885f2ab5d977eb9a91a8202acc53acc7",
+		"london-full":                "21120e39d9efd9bae1903ebc11ee95d86ed8d5f7ab284e463a7bb71626630a3f",
+		"london-full:shared-compact": "21120e39d9efd9bae1903ebc11ee95d86ed8d5f7ab284e463a7bb71626630a3f",
+		"london-full:none":           "66be4a220537418a674e8a90a37e9bc8d898633f71158177faecf22b3eedbbaa",
+		"london-full:shared":         "07d16bb8369f12942e43fee113e11cdc2eb4d4b8cdc4e2d1a184d4f98a6d96f8",
+		"london-full:wharf":          "f48829597bfb3c4b25cd9240607c7739afaa313fa47de6f33d145666657adaed",
+		"london-full:hubs":           "0ac33f5c9cd43aeac2303d07e6740f1bdb2002825489f069e873ea8535f6050e",
 	}
 	// networks holds the network SHA-256 of the summary line of the London
 	// presets.
 	networks := map[string]string{
-		"london-central":            "088a6fed356a6e6673638df361c6357f511d02868a6e6b154807ad248568cbf7",
-		"london-full":               "03d04786f72780fe4e0e1a65ee90eefcb8e20fc78ddd0c2b0600556cbea79ec5",
-		"london-full -express none": "03d04786f72780fe4e0e1a65ee90eefcb8e20fc78ddd0c2b0600556cbea79ec5",
-		"london-full:dedicated":     "3aa0a2eb9e99eab4ea80ecfad481c7718b57cd38e0b35876b44b5ab5dc1d22e5",
-		"london-full:shared":        "cba69149281760dbba334323497b9d94cb1d3a980a631b68de0be45e78aac6bb",
-		"london-full:wharf":         "d68a69b8c326f292f7c3a7839b51bf9837c5e714287f60470436781705217359",
-		"london-full:hubs":          "fa153ec8f8c85e98d8e056155e8915240ccca405efa62d0e5fad22909f660196",
+		"london-central":             "088a6fed356a6e6673638df361c6357f511d02868a6e6b154807ad248568cbf7",
+		"london-full":                "bd6acb4a958b09bd52836fd16cb762345008494f572baed31a5c0742b83fb865",
+		"london-full:shared-compact": "bd6acb4a958b09bd52836fd16cb762345008494f572baed31a5c0742b83fb865",
+		"london-full:none":           "03d04786f72780fe4e0e1a65ee90eefcb8e20fc78ddd0c2b0600556cbea79ec5",
+		"london-full:shared":         "cba69149281760dbba334323497b9d94cb1d3a980a631b68de0be45e78aac6bb",
+		"london-full:wharf":          "d68a69b8c326f292f7c3a7839b51bf9837c5e714287f60470436781705217359",
+		"london-full:hubs":           "fa153ec8f8c85e98d8e056155e8915240ccca405efa62d0e5fad22909f660196",
 	}
 	for key, want := range tests {
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 			preset, variant, ok := strings.Cut(key, ":")
-			if base, explicit := strings.CutSuffix(key, " -express none"); explicit {
-				preset, variant, ok = base, "none", true
-			}
 			arguments, prefix := []string{"-preset", preset}, "preset="+preset+" "
 			if ok {
 				arguments = append(arguments, "-express", variant)
 			}
 			if preset == "london-full" {
-				prefix += "express=" + cmp.Or(variant, "none") + " "
+				prefix += "express=" + cmp.Or(variant, "shared-compact") + " "
 			}
 			var output, summary bytes.Buffer
 			if err := run(arguments, &output, &summary); err != nil {
@@ -509,7 +506,6 @@ func TestRunRejectsBadCapacityFlags(t *testing.T) {
 		{name: "London depot too long", arguments: []string{"-preset", "london-full", "-parking-lanes", "6", "-parking-berths", "12"}, err: "West London Parking (parking-west): the depot of 6 lanes of 12 slots is 202.03 meters long, more than 200 meters"},
 		{name: "Parking lanes for the mesh", arguments: []string{"-preset", "scale100", "-parking-lanes", "2"}, err: "parking lanes apply only to a ring"},
 		{name: "Parking lanes for a fixture", arguments: []string{"-preset", "compact-station", "-parking-lanes", "2"}, err: "-parking-lanes does not apply to the compact station fixture"},
-		{name: "pods for the Express preset", arguments: []string{"-preset", "london-full", "-express", "dedicated", "-station-pods", "2"}, err: "-station-pods does not apply to the LondonFull Express preset"},
 		{name: "Compact stations for a ring", arguments: []string{"-preset", "busy", "-compact-stations", "s01"}, err: "-compact-stations applies only to the London presets"},
 		{name: "Compact stations for a fixture", arguments: []string{"-preset", "compact-station", "-compact-stations", "compact"}, err: "-compact-stations does not apply to the compact station fixture"},
 		{name: "empty Compact station", arguments: []string{"-preset", "london-central", "-compact-stations", "940GZZLURGP,,940GZZLUBOR"}, err: `-compact-stations item "" has no station ID`},
@@ -518,7 +514,6 @@ func TestRunRejectsBadCapacityFlags(t *testing.T) {
 		{name: "Parking as a Compact station", arguments: []string{"-preset", "london-central", "-compact-stations", "parking-west"}, err: "West London Parking (parking-west) is a Parking facility, not a passenger station for Compact bays"},
 		{name: "pitch below the floor", arguments: []string{"-preset", "london-central", "-berth-pitch", "20"}, err: "berth pitch"},
 		{name: "station scale for a ring", arguments: []string{"-preset", "busy", "-station-scale", "0.5"}, err: "-station-scale applies only to the London presets"},
-		{name: "station scale for the Express preset", arguments: []string{"-preset", "london-full", "-express", "dedicated", "-station-scale", "0.5"}, err: "-station-scale does not apply to the LondonFull Express preset"},
 		{name: "station scale for the shared-track preset", arguments: []string{"-preset", "london-full", "-express", "shared", "-station-scale", "0.5"}, err: "-station-scale does not apply to the LondonFull Shared Express preset"},
 		{name: "station scale for the wharf preset", arguments: []string{"-preset", "london-full", "-express", "wharf", "-station-scale", "0.5"}, err: "-station-scale does not apply to the LondonFull Shared Express Wharf preset"},
 		{name: "station scale for the wharf hubs preset", arguments: []string{"-preset", "london-full", "-express", "hubs", "-station-scale", "0.5"}, err: "-station-scale does not apply to the LondonFull Shared Express Wharf Hubs preset"},
@@ -527,26 +522,22 @@ func TestRunRejectsBadCapacityFlags(t *testing.T) {
 		{name: "junctions for a ring", arguments: []string{"-preset", "busy", "-junctions", "ramps"}, err: "-junctions applies only to the London presets"},
 		{name: "junctions for the mesh", arguments: []string{"-preset", "scale100", "-junctions", "chords"}, err: "-junctions applies only to the London presets"},
 		{name: "junctions for a fixture", arguments: []string{"-preset", "compact-station", "-junctions", "ramps"}, err: "-junctions does not apply to the compact station fixture"},
-		{name: "junctions for the Express preset", arguments: []string{"-preset", "london-full", "-express", "dedicated", "-junctions", "ramps"}, err: "-junctions does not apply to the LondonFull Express preset"},
 		{name: "unknown junctions", arguments: []string{"-preset", "london-central", "-junctions", "loops"}, err: `-junctions "loops" is not chords or ramps`},
 		{name: "wide stations for a ring", arguments: []string{"-preset", "busy", "-wide-stations"}, err: "-wide-stations applies only to the London presets"},
 		{name: "wide stations for the mesh", arguments: []string{"-preset", "scale100", "-wide-stations"}, err: "-wide-stations applies only to the London presets"},
 		{name: "wide stations for a fixture", arguments: []string{"-preset", "compact-station", "-wide-stations"}, err: "-wide-stations does not apply to the compact station fixture"},
-		{name: "wide stations for the Express preset", arguments: []string{"-preset", "london-full", "-express", "dedicated", "-wide-stations"}, err: "-wide-stations does not apply to the LondonFull Express preset"},
 		{name: "tight stations for a ring", arguments: []string{"-preset", "busy", "-wide-stations=false"}, err: "-wide-stations applies only to the London presets"},
-		{name: "tight stations for the Express preset", arguments: []string{"-preset", "london-full", "-express", "dedicated", "-wide-stations=false"}, err: "-wide-stations does not apply to the LondonFull Express preset"},
 		{name: "road fillets for a ring", arguments: []string{"-preset", "busy", "-road-fillets"}, err: "-road-fillets applies only to the London presets"},
 		{name: "road fillets for the mesh", arguments: []string{"-preset", "scale100", "-road-fillets"}, err: "-road-fillets applies only to the London presets"},
 		{name: "road fillets for a fixture", arguments: []string{"-preset", "compact-station", "-road-fillets"}, err: "-road-fillets does not apply to the compact station fixture"},
-		{name: "road fillets for the Express preset", arguments: []string{"-preset", "london-full", "-express", "dedicated", "-road-fillets"}, err: "-road-fillets does not apply to the LondonFull Express preset"},
 		{name: "road fillets for the shared-track preset", arguments: []string{"-preset", "london-full", "-express", "shared", "-road-fillets"}, err: "-road-fillets does not apply to the LondonFull Shared Express preset"},
 		{name: "road fillets for the wharf preset", arguments: []string{"-preset", "london-full", "-express", "wharf", "-road-fillets"}, err: "-road-fillets does not apply to the LondonFull Shared Express Wharf preset"},
 		{name: "road fillets for the wharf hubs preset", arguments: []string{"-preset", "london-full", "-express", "hubs", "-road-fillets"}, err: "-road-fillets does not apply to the LondonFull Shared Express Wharf Hubs preset"},
 		{name: "Express for another preset", arguments: []string{"-preset", "london-central", "-express", "dedicated"}, err: "-express applies only to the london-full preset"},
 		{name: "no Express for another preset", arguments: []string{"-preset", "small", "-express", "none"}, err: "-express applies only to the london-full preset"},
-		{name: "unknown Express variant", arguments: []string{"-preset", "london-full", "-express", "express"}, err: `-express "express" is not none, dedicated, shared, wharf, or hubs`},
+		{name: "dedicated fixture only", arguments: []string{"-preset", "london-full", "-express", "dedicated"}, err: `-express "dedicated" is not none, shared, shared-compact, wharf, or hubs`},
+		{name: "unknown Express variant", arguments: []string{"-preset", "london-full", "-express", "express"}, err: `-express "express" is not none, shared, shared-compact, wharf, or hubs`},
 		{name: "pods for the wharf hubs preset", arguments: []string{"-preset", "london-full", "-express", "hubs", "-station-pods", "2"}, err: "-station-pods does not apply to the LondonFull Shared Express Wharf Hubs preset"},
-		{name: "straight roads for the Express preset", arguments: []string{"-preset", "london-full", "-express", "dedicated", "-road-fillets=false"}, err: "-road-fillets does not apply to the LondonFull Express preset"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -762,7 +753,8 @@ func TestRunWritesImportableLondonFull(t *testing.T) {
 	if err := project.Validate(config); err != nil {
 		t.Fatal(err)
 	}
-	if config.Name != "LondonFull" || len(config.Network.Stations) != 312 || len(config.Fleet) != 327 ||
+	if config.Name != "LondonFull Shared Express (paired berths)" || len(config.Network.Stations) != 313 || len(config.Fleet) != 343 ||
+		len(config.Network.Lanes) != 7797 || len(config.ExpressServices) != 2 || config.GeneratedExpress ||
 		len(config.DemandProfiles) != 1 || len(config.DemandProfiles[0].Flows) != 76567 || len(config.DemandProfiles[0].Bands) != 6 {
 		t.Fatal("full export lost its preset identity, network, fleet, or demand")
 	}
@@ -791,5 +783,31 @@ func TestLondonFullCapacityFlagsPreserveDefaults(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestGeneratedExpressFlag(t *testing.T) {
+	config, _ := generate(t, "-preset", "london-full", "-express", "shared", "-generated-express")
+	if !config.GeneratedExpress || config.GeneratedOrderConsent != sim.SharedConsent {
+		t.Fatalf("generatedExpress=%t consent=%q", config.GeneratedExpress, config.GeneratedOrderConsent)
+	}
+	var out bytes.Buffer
+	if err := run([]string{"-preset", "small", "-generated-express"}, &out, io.Discard); err == nil || out.Len() != 0 {
+		t.Fatalf("preset without service: error %v, output %d bytes", err, out.Len())
+	}
+}
+
+func TestDedicatedFixtureEncoding(t *testing.T) {
+	config, err := scenarios.GenerateLondonFullVariant(scenarios.LondonFullDedicated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := scenarioJSON(config, project.MaxFileBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	if got := hex.EncodeToString(sum[:]); got != "9032f3535806ec1edbce9d2048efdac59191d5c0d79e8e5c6fac9b4eba95d369" {
+		t.Fatalf("dedicated fixture SHA-256 = %s", got)
 	}
 }

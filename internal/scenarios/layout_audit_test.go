@@ -296,3 +296,30 @@ func moveNode(network *sim.Network, id string, position sim.Point) {
 	}
 	panic("unknown node " + id)
 }
+
+func TestAuditLondonPairedStationArea(t *testing.T) {
+	t.Parallel()
+	n := sim.Network{
+		Nodes: []sim.Node{
+			{ID: "entry", Position: sim.Point{X: 100, Y: 100}},
+			{ID: "exit", Position: sim.Point{X: 150, Y: 100}},
+			{ID: "platform", Position: sim.Point{X: 125, Y: 126}},
+			{ID: "remote", Position: sim.Point{X: 300, Y: 100}},
+		},
+		Lanes: []sim.Lane{
+			{ID: "in", From: "entry", To: "platform", StationID: "a", StationRole: sim.StationBerthAccessRole},
+			{ID: "out", From: "platform", To: "exit", StationID: "a", StationRole: sim.StationDepartureRole},
+		},
+		Stations: []sim.Station{
+			{ID: "a", Entry: "entry", Exit: "exit", Berths: []sim.Berth{{ID: "a1", Node: "platform"}}},
+			{ID: "b", Name: "Other", Entry: "remote", Exit: "remote", Berths: []sim.Berth{{ID: "b1", Node: "remote"}}},
+		},
+	}
+	input := londonAuditInput{positions: map[string]sim.Point{"a": {X: 125, Y: 126}, "b": {X: 125, Y: 113}}}
+	for _, conflict := range auditLondonLayout(n, input) {
+		if conflict.station == "a" && conflict.first == "the TfL position of Other" && conflict.soft {
+			return
+		}
+	}
+	t.Fatal("the audit missed the mapped position inside the paired platform area")
+}

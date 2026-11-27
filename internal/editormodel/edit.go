@@ -139,7 +139,7 @@ func proposeScalarEdit(draft any, command editCommand, value any) (projectChange
 		err = change.dailyStartTime(draft, value)
 	case "name":
 		err = change.name(draft, value)
-	case "demandEnabled", "redistribution", "pickupReassignment":
+	case "demandEnabled", "redistribution", "pickupReassignment", "generatedExpress":
 		err = change.operatingFlag(draft, command.Field, value)
 	case "demandRate", "demandSeed":
 		err = change.demandNumber(draft, command.Field, value)

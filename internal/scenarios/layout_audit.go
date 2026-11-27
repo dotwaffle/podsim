@@ -347,8 +347,8 @@ type londonAuditStation struct {
 }
 
 // auditLondonLayout returns the conflicts of a London network. The area of
-// an ordinary station holds its entry, its exit, and its last berth row.
-// The area of a station with a depot or a maneuver group is the laneArea
+// a station with berth rows holds its entry, its exit, and its last row.
+// The area of a station with paired berths, a depot, or a maneuver group is the laneArea
 // of its core lanes other than the access lanes to the entry and from the
 // exit. These are hard conflicts:
 //
@@ -388,7 +388,14 @@ func auditLondonLayout(network sim.Network, input londonAuditInput) []layoutConf
 		stations[station.ID] = &londonAuditStation{station: station}
 		if !replaced[station.ID] {
 			last := station.Berths[len(station.Berths)-1].ID
-			stations[station.ID].area = [4]sim.Point{nodes[station.Entry], nodes[station.Exit], nodes[last+"-departure"], nodes[last+"-arrival"]}
+			departure, hasDeparture := nodes[last+"-departure"]
+			arrival, hasArrival := nodes[last+"-arrival"]
+			if hasDeparture && hasArrival {
+				stations[station.ID].area = [4]sim.Point{nodes[station.Entry], nodes[station.Exit], departure, arrival}
+			} else {
+				// A paired approach has no row links. Use the core track bounds.
+				replaced[station.ID] = true
+			}
 		}
 	}
 	var guideways []auditLane

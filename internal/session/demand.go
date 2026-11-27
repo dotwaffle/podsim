@@ -46,6 +46,7 @@ type demandRun struct {
 	// consent is the generated order consent of the project. The saved
 	// demand state does not carry it, because restore reads the project.
 	consent sim.SharingConsent
+	express []sim.ExpressService
 }
 
 type demandInput struct {
@@ -56,6 +57,19 @@ type demandInput struct {
 	departures []project.RailDeparture
 	tick       int64
 	consent    sim.SharingConsent
+	express    []sim.ExpressService
+}
+
+// projectDemandInput supplies the same project settings on start, reset, and restore.
+func projectDemandInput(p project.Config, config DemandConfig, tick int64) demandInput {
+	input := demandInput{
+		config: config, tick: tick, network: p.Network, profiles: p.DemandProfiles,
+		arrivals: p.RailArrivals, departures: p.RailDepartures, consent: p.GeneratedOrderConsent,
+	}
+	if p.GeneratedExpress && p.GeneratedOrderConsent == sim.SharedConsent {
+		input.express = p.ExpressServices
+	}
+	return input
 }
 
 type weightedDemandFlow struct {
@@ -86,6 +100,7 @@ func newDemand(input demandInput) demandRun {
 		destination:   destination,
 		pickupWeights: make(map[string]float64, len(passenger)),
 		consent:       input.consent,
+		express:       input.express,
 	}
 	if len(input.departures) > 0 {
 		run.connections = rail.NewConnections(input.departures)
@@ -238,7 +253,14 @@ func (d *demandRun) offer(simulation *sim.Simulation, from, to string) {
 
 // submit requests one generated order with the consent of the project.
 func (d *demandRun) submit(simulation *sim.Simulation, from, to string) (int, error) {
-	return simulation.SubmitTripOptions(sim.TripOptions{From: from, To: to, SharingConsent: d.consent})
+	options := sim.TripOptions{From: from, To: to, SharingConsent: d.consent}
+	for _, service := range d.express {
+		if service.From == from && service.To == to {
+			options.Service, options.ServiceID = sim.ExpressServiceChoice, service.ID
+			break
+		}
+	}
+	return simulation.SubmitTripOptions(options)
 }
 
 // releaseRail consumes this tick once and skips past offers without catch-up.

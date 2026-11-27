@@ -42,6 +42,7 @@ Validation limits each project to 32 MiB in this compact form, also after a dema
 | `sharedRideMode` | `drop-offs` or `destination`. | `drop-offs` |
 | `sharedRideMaxStops` | The stops before the last stop in `drop-offs` mode, from 1 to 7. | 3 |
 | `generatedOrderConsent` | `private` or `shared`, the consent of each generated order. | `private` |
+| `generatedExpress` | Let generated parties with shared consent request the first Express service with the same origin and destination, in project order. Other trips use on-demand service. | Off |
 | `onboardPickups` | A Boolean that lets an occupied pod pick up parties. It needs a party limit above 1 and `drop-offs` mode. | Off |
 | `pickupReassignment` | A Boolean for [pickup reassignment](#pickup-reassignment). The presets and the example project set it to true. | Off |
 | `platoonLimit` | The most pods in one [virtual platoon](model.md#virtual-platoons), from 2 to 4. A value of 0 turns platoons off. | Off |
@@ -252,7 +253,7 @@ The command gives the policy no configured rate, so the rate gate reads the mean
 At the first skipped arrival, the command turns the policy off for the rest of the arm.
 See [qualification results](studies/qualification.md#guarded-positioning-in-the-london-sweep).
 
-The command uses its own policy flags, and it ignores these members of the input project: `redistribution`, `pickupReassignment`, `generatedOrderConsent`, `sharedRidePartyLimit`, `sharedRideMode`, `sharedRideMaxStops`, `onboardPickups`, and `platoonLimit`.
+The command uses its own policy flags, and it ignores these members of the input project: `redistribution`, `pickupReassignment`, `generatedOrderConsent`, `generatedExpress`, `sharedRidePartyLimit`, `sharedRideMode`, `sharedRideMaxStops`, `onboardPickups`, and `platoonLimit`.
 The flags `-redistribution-policies`, `-pickup-reassignment`, `-sharing-consent`, `-sharing-limits`, `-sharing-modes`, `-sharing-max-stops`, `-onboard-pickups`, and `-platoon-policies` set these values for each arm.
 With no sharing or platoon flags, each arm runs with one party for each pod, no onboard pickups, and no platoons.
 With no policy flags, it runs redistribution and pickup reassignment on, as the presets do.
@@ -541,22 +542,28 @@ See [qualification results](studies/qualification.md) for safety checks, perform
 | `rail-hub-incidents` | `rail-hub`, with 10 faults and 10 emergencies an hour. Each fault lasts 120 s, the debris share is 0.25, and debris is 2 m long. Its project name is the name of `rail-hub`. | 30 |
 | `scale100` | A connected grid of 19 passenger stations and one parking station, with 138 berths. | 100 |
 | `london-central` | The [LondonCentral qualification network](london.md): 96 passenger stations, three depots, and 242 berths. | 114 Compact |
-| `london-full` | [LondonFull](london-full.md): 309 Tube and DLR passenger sites, three depots, and 770 berths. The `-express` flag selects a variant. | 327 Compact |
+| `london-full` | [LondonFull](london-full.md): 309 Tube and DLR passenger sites, three Compact depots, and Express parking at Waterloo. | 327 Compact, 16 Express |
 | `independent-banks` | A planar station with two independent gates and a separate parking station. | 3 |
 | `compact-station` | A station with four Compact bays, in a loop with an ordinary station of three berths. | 6 Compact |
 
 The `-express` flag selects the Express variant of `london-full`, and it applies to no other preset.
 The documents name a variant as `london-full:<variant>`, which is also its key in the tests.
 `PODSIM_SOAK_PRESETS` accepts the keys `london-full:dedicated`, `london-full:shared`, and `london-full:wharf` (see [incident soak](operations.md#incident-soak)).
-The capacity flags apply only to the variant `none`.
+The scenario command and the editor load shared-track Express when you select LondonFull.
+Capacity flags select the plain network when you omit `-express`.
+An explicit Express variant other than `none` refuses capacity flags.
 
 | `-express` | Key | Network | Pods |
 | --- | --- | --- | --- |
-| `none` (default) | `london-full` | LondonFull. | 327 Compact |
-| `dedicated` | `london-full:dedicated` | LondonFull Express: LondonFull with Waterloo and Bank in two banks each, dedicated Express lanes, Express parking, and an Express service in each direction between the two stations. | 327 Compact, 16 Express |
+| `none` | `london-full` | LondonFull. | 327 Compact |
+| `shared-compact` (local default) | `london-full:shared-compact` | Paired curves at 287 ordinary stations on the Waterloo to Bank shared network. Full Express qualification is pending. | 327 Compact, 16 Express |
 | `shared` | `london-full:shared` | LondonFull Shared Express: LondonFull with Express on the link 100 track between Waterloo and Bank, shared with Compact pods, and Express parking beside Waterloo. | 327 Compact, 16 Express |
 | `wharf` | `london-full:wharf` | LondonFull Shared Express Wharf: `shared` with a second Express pair on shared track, London Bridge and Canary Wharf, and a second Express parking beside London Bridge. | 327 Compact, 32 Express |
 | `hubs` | `london-full:hubs` | LondonFull Shared Express Wharf Hubs: `wharf` with Express pairs on shared track between London Bridge and Waterloo, and between Waterloo and Canary Wharf. | 327 Compact, 32 Express |
+
+Add `-generated-express` to an Express variant to set `generatedOrderConsent` to `shared` and `generatedExpress` to true.
+Turn on demand in the running session to generate trips.
+The [generated Express study](studies/generated-express.md) compares the option with ordinary LondonFull and the shared-track controls.
 
 The summary line of a `london-full` run gives the variant after the preset, for example `preset=london-full express=shared`.
 
@@ -581,17 +588,20 @@ LondonFull starts with a configured rate of 10 orders per minute, and demand sta
 Of its 1,456 station and Parking roads, 676 are curved, with a speed limit from the radius of each curve, and the others keep their chords (see [station roads](london-full.md#station-roads)).
 West India Quay is left out for layout clearance, and Canary Wharf DLR and Jubilee stay separate stations.
 A short DLR smoke run does not establish sustainable capacity, and the earlier finite-arrival studies used the Tube-only preset.
-Its three parking stations are depots, and eight of its stations are Compact stations (see [depots and Compact stations](london-full.md#depots-and-compact-stations), which gives the depot length limit, the capacity rule, and the measurements).
+LondonFull has three Compact queue depots and eight Compact passenger stations.
+The local default also has 16 independent Express parking berths beside Waterloo.
+See [depots and Compact stations](london-full.md#depots-and-compact-stations) for the depot length limit, capacity rule, and measurements.
 On either London preset, `-parking-lanes 0 -compact-stations none` gives ordinary parking stations and ordinary stations.
 
-The `london-full:dedicated` variant is project D of the [Express hub fixture](studies/express-hub-fixture.md), under the `express-v1` order contract.
+The internal `london-full:dedicated` fixture is project D of the [Express hub fixture](studies/express-hub-fixture.md), under the `express-v1` order contract.
 Waterloo keeps 3 berths in its first bank and Bank keeps 2, and each has a second bank of 2 berths.
 The 16 Express pods start at `express-parking`, a parking station east of North London Parking that only Express pods use and that is not a depot.
 Each bank of Waterloo and Bank has Express routes to and from `express-parking`.
-Generated demand does not choose an Express service, so the services carry only the trip orders that choose them.
+By default, generated demand does not choose an Express service, so the services carry only the trip orders that choose them.
 Dispatch chooses by the estimated pickup time (see [dispatch order](model.md#dispatch-order)), and an Express pod at `express-parking` is about 9 minutes from Waterloo, against at most about 3.5 minutes for a Compact pod.
 In a study of three seeds of 12 simulated hours each at the preset demand, with generated demand alone, the Express pods stayed at `express-parking` for the whole run.
-The variant is opt-in, and the [qualification proposal](contracts/express-london-qualification-proposal.md) gives its status.
+Only the comparison and qualification tools use this fixture.
+The [qualification proposal](contracts/express-london-qualification-proposal.md) gives its status.
 
 The `london-full:shared` variant is decision D11 of the [shape clearance](design/shape-clearance.md) design, and its build is in the [shared-track design](design/shared-track-preset.md).
 It keeps D and adds a second Express project under the `express-v1` order contract.

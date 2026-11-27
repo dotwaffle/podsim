@@ -226,3 +226,40 @@ func writeStudyNetwork(t *testing.T, dir, name string, n Network) {
 		t.Fatal(err)
 	}
 }
+
+// TestPaddingtonHubsGeometry applies the approved link changes to the hubs variant.
+func TestPaddingtonHubsGeometry(t *testing.T) {
+	dir := os.Getenv("PODSIM_PADDING_DIR")
+	if dir == "" {
+		t.Skip("set PODSIM_PADDING_DIR to the directory with hubs.json")
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "hubs.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Network Network `json:"network"`
+	}
+	if err := json.Unmarshal(raw, &file, jsonv1.DefaultOptionsV1()); err != nil {
+		t.Fatal(err)
+	}
+	const hubsHash = "fa153ec8f8c85e98d8e056155e8915240ccca405efa62d0e5fad22909f660196"
+	if got := sharedTrackHash(t, file.Network); got != hubsHash {
+		t.Fatalf("hubs network SHA-256 %s, want %s", got, hubsHash)
+	}
+	pair := [2]string{studyPaddington, studyLiverpool}
+	n := hubPairShape(t, hubPairBase(t, file.Network, pair), pair, sharedTrackChange{})
+	for _, arm := range pairTwoArms() {
+		if arm.name == "link" {
+			for _, change := range arm.changes {
+				n = change.apply(t, n)
+			}
+			if err := n.ValidateBankGeometry(); err != nil {
+				t.Fatal(err)
+			}
+			writeStudyNetwork(t, dir, "combined-network", n)
+			return
+		}
+	}
+	t.Fatal("missing link arm")
+}

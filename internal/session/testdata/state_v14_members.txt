@@ -322,6 +322,7 @@ project.sharedRidePartyLimit number
 project.sharedRideMode string
 project.sharedRideMaxStops number
 project.generatedOrderConsent string
+project.generatedExpress boolean
 project.onboardPickups boolean
 project.pickupReassignment boolean
 project.platoonLimit number

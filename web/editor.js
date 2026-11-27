@@ -3249,6 +3249,7 @@
     $("#sharedRideMaxStopsLabel").hidden = config.sharedRideMode !== "drop-offs";
     setScalarValue("#generatedOrderConsent", config.generatedOrderConsent || "private");
     setScalarValue("#platoonLimit", String(config.platoonLimit));
+    $("#generatedExpress").checked = Boolean(config.generatedExpress);
     $("#pickupReassignment").checked = config.pickupReassignment;
     renderIncidentSettings(config);
   }
@@ -4504,7 +4505,7 @@
         queueRailEdit(kind, command, control);
       });
     }
-    for (const id of ["demandEnabled", "demandRate", "demandPattern", "demandDestination", "demandProfile", "demandBand", "sharedRidePartyLimit", "sharedRideMode", "sharedRideMaxStops", "platoonLimit", "demandSeed", "redistribution", "pickupReassignment"]) bindScalarInput(id);
+    for (const id of ["demandEnabled", "demandRate", "demandPattern", "demandDestination", "demandProfile", "demandBand", "sharedRidePartyLimit", "sharedRideMode", "sharedRideMaxStops", "platoonLimit", "demandSeed", "redistribution", "pickupReassignment", "generatedExpress"]) bindScalarInput(id);
     bindScalarInput("generatedOrderConsent");
     for (const id of ["faultPerHour", "faultDebrisShare", "faultDebrisMeters", "faultEvacuationSeconds", "faultDurationKind", "faultDurationSeconds", "faultDurationMinSeconds", "faultDurationMaxSeconds", "faultDurationMeanSeconds", "emergencyPerHour"]) bindScalarInput(id);
     bindScalarInput("scenarioName", "name");

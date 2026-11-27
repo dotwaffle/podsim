@@ -48,12 +48,22 @@ type capacity struct {
 	express                      scenarios.LondonFullVariant
 }
 
+func (c capacity) firstCapacityFlag() string {
+	for _, key := range []string{"station-berths", "parking-berths", "parking-lanes", "station-pods", "parking-pods", "berths", "berth-pitch", "station-scale", "compact-stations", "junctions", "wide-stations", "road-fillets"} {
+		if c.set[key] {
+			return key
+		}
+	}
+	return ""
+}
+
 func run(arguments []string, stdout, stderr io.Writer) error {
 	flags := flag.NewFlagSet("scenario", flag.ContinueOnError)
 	flags.SetOutput(stdout)
 	preset := flags.String("preset", "scale100", "Preset: "+strings.Join(presets, ", "))
 	output := flags.String("output", "", "Output file; omit to write standard output")
-	express := flags.String("express", string(scenarios.LondonFullNone), "Express variant of the london-full preset: "+variantList()+"; the variants other than none do not accept the capacity flags")
+	express := flags.String("express", string(scenarios.LondonFullPaired), "Express variant of the london-full preset: "+variantList()+"; full Express qualification is pending for shared-compact; capacity flags select none unless -express is explicit")
+	generatedExpress := flags.Bool("generated-express", false, "Give generated passengers shared consent and request matching Express services")
 	var options capacity
 	flags.IntVar(&options.stationBerths, "station-berths", 0, "Berths at each passenger station; omit to keep the preset value")
 	flags.IntVar(&options.parkingBerths, "parking-berths", 0, "Berths at each Parking station; omit to keep the preset value")
@@ -102,9 +112,19 @@ func run(arguments []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	options.express = scenarios.LondonFullVariant(*express)
+	if !options.set["express"] && options.firstCapacityFlag() != "" {
+		options.express = scenarios.LondonFullNone
+	}
 	config, err := presetConfig(*preset, options)
 	if err != nil {
 		return err
+	}
+	if *generatedExpress {
+		if len(config.ExpressServices) == 0 {
+			return errors.New("-generated-express needs a preset with Express services")
+		}
+		config.GeneratedExpress = true
+		config.GeneratedOrderConsent = sim.SharedConsent
 	}
 	incidents.write(&config, options.set)
 	if validateErr := project.Validate(config); validateErr != nil {
@@ -180,12 +200,8 @@ func presetConfig(name string, options capacity) (project.Config, error) {
 	if name == "london-full" && options.express != scenarios.LondonFullNone {
 		fixture, ok = expressFixtures[options.express], true
 	}
-	if ok {
-		for _, key := range []string{"station-berths", "parking-berths", "parking-lanes", "station-pods", "parking-pods", "berths", "berth-pitch", "station-scale", "compact-stations", "junctions", "wide-stations", "road-fillets"} {
-			if options.set[key] {
-				return project.Config{}, fmt.Errorf("-%s does not apply to the %s", key, fixture)
-			}
-		}
+	if key := options.firstCapacityFlag(); ok && key != "" {
+		return project.Config{}, fmt.Errorf("-%s does not apply to the %s", key, fixture)
 	}
 	if name == "compact-station" {
 		return scenarios.CompactStation()
@@ -223,14 +239,14 @@ func presetConfig(name string, options capacity) (project.Config, error) {
 // expressFixtures names the project of each LondonFull Express variant in
 // the refusal of a capacity flag.
 var expressFixtures = map[scenarios.LondonFullVariant]string{
-	scenarios.LondonFullDedicated: "LondonFull Express preset",
-	scenarios.LondonFullShared:    "LondonFull Shared Express preset",
-	scenarios.LondonFullWharf:     "LondonFull Shared Express Wharf preset",
-	scenarios.LondonFullHubs:      "LondonFull Shared Express Wharf Hubs preset",
+	scenarios.LondonFullShared: "LondonFull Shared Express preset",
+	scenarios.LondonFullPaired: "LondonFull paired-berth preset",
+	scenarios.LondonFullWharf:  "LondonFull Shared Express Wharf preset",
+	scenarios.LondonFullHubs:   "LondonFull Shared Express Wharf Hubs preset",
 }
 
 // variantList returns the LondonFull variants as a list for help and
-// error text, for example "none, dedicated, or hubs".
+// error text, for example "none, shared, shared-compact, wharf, or hubs".
 func variantList() string {
 	variants := scenarios.LondonFullVariants()
 	names := make([]string, len(variants))
