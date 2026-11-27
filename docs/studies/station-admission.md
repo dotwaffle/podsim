@@ -416,6 +416,34 @@ The other observed incidents started at the same ticks with the same kinds, alth
 The result includes those downstream effects.
 Keep the current default and compare both layouts on a fresh mixed-incident seed with normal fault sampling before deciding on adoption.
 
+#### Fresh mixed-incident comparison on seed 3
+
+Both layouts ran six simulated hours with normal fault sampling, followed by 30 minutes of recovery with demand still active.
+The two runs used the simulator at `3b01f67c` and finished in 34 min 24 s under a shared 6 GiB memory limit.
+The table includes trips and waits through the end of recovery.
+
+| Seed 3 run | Completed trips, default / shorter | Mean wait (s), default / shorter | Time to settle (s), default / shorter |
+| --- | ---: | ---: | ---: |
+| Incident-free reference | 5,073 / 5,078 | 461.2 / 467.9 | N/A |
+| Mixed incidents | 4,201 / 3,718 | 766.4 / 898.5 | 1,091 / 1,237 |
+
+At minute 90, both mixed runs had accepted 1,261 orders and had 96 waiting.
+The default had 35 Express orders waiting and the shorter layout had 36.
+By minute 180, those counts were 139 and 186.
+The first five-minute reading at the 200-order queue limit came at minute 240 on the default and minute 145 on the shorter layout.
+At six hours, both queues held 199 orders, but the default had accepted 4,291 orders and the shorter layout had accepted 3,826.
+The [five-minute measurements](../measurements/station-access-seed3.csv) include both directions of Express service and a separate count for Waterloo-to-Bank orders.
+
+Both mixed runs passed the incident checks, including six saves and six rewinds each.
+The default passed 707,071 full and lateral motion checks each, and the shorter layout passed 707,020 of each.
+All 80 observed emergencies on the default and all 78 on the shorter layout met the 600 s deadline.
+
+Keep the current Temple, Turnpike Lane, and Northolt approaches in `london-full`.
+The shorter layout saves 2,473 m² across the three sites, but mixed-incident mean wait increased by 27.3% on seed 2 and 17.2% on seed 3.
+Completed trips fell by 5.6% and 11.5%, respectively.
+Seed 3 reproduced the loss of service later in the run.
+The queue samples do not identify which incident or station change caused it.
+
 ## Combined Bank and shorter-station layout
 
 The native generator trial adds 40 m at Bank and shortens the approaches at Queensbury, Balham, and Chalk Farm by 10 m each.
