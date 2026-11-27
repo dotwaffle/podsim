@@ -1094,6 +1094,17 @@ The `incidents` and `emergencies` arms run on both presets, and `platoons` runs 
 Amendment A14 adds `reference-low-demand` and `incidents-low-demand` to the routine soak on `rail-hub` only.
 Both use 1 order/min, including the 30-minute warm time.
 The 10 incident branches each run for 1.5 simulated hours, then keep the 30-minute Progress window against their own reference range.
+At the last clear, the driver freezes a deadline for each [eligible empty recovery drive](contracts/recovery-drive-gate-proposal.md#option-a-in-detail).
+It adds 30 simulated minutes to the remaining free-flow time, rounded up to ticks.
+The queue, incident waits, other holds, and open emergencies still use the original 30-minute window.
+If a listed pod still needs to arrive or release its hold at the cutoff, the driver keeps demand running until release or the deadline.
+The log gives each deadline, berth arrival, and hold release in ticks since the clear.
+A separate line gives the extra ticks and wall time.
+The [Wharf branch replay](studies/station-admission.md#branch-and-ci-checks) added 3,052 ticks, or 3.48 wall seconds.
+For this run, the longest possible extension was 56,838 ticks, about 65 wall seconds at the observed tail rate.
+A stopped pod uses its full allowance.
+For another seed, use the longest frozen baseline and that run's checked ticks per wall second to estimate the maximum extension.
+The two-hour release limit still applies.
 Select both names through `PODSIM_SOAK_ARMS` to run only this group with its queue check.
 The checks run at the stride of amendment A10: the full check runs at each simulated second and at each event.
 Use `mise run soak:full` before a release tag.

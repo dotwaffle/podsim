@@ -205,6 +205,9 @@ type soakResult struct {
 	emergencyInPlatoon, emergencyLong int
 	emergencyLongest                  int64
 	settleTicks                       int64
+	// recoveryTailTicks counts only ticks after the original settle window.
+	recoveryTailTicks int64
+	recoveries        soakRecoveries
 	// fullChecks counts the full checks of the run, and lateralChecks the
 	// runs of the D6 oracle.
 	fullChecks, lateralChecks int
@@ -263,7 +266,7 @@ type soakDriver struct {
 	// open holds the reading state of each active record. lastWatch is the tick
 	// of the last watch, and watchedEnded is the count of ended records that it
 	// read. holdWatch is true in the first run of a rewind window, which the
-	// replay repeats, so only the replay counts.
+	// replay repeats, and in the recovery tail after the emergency cutoff.
 	open         map[string]*soakOpenRecord
 	lastWatch    int64
 	watchedEnded int64
@@ -1042,27 +1045,23 @@ func (d *soakDriver) runLoopTick(tick int64, window *soakWindow) {
 	}
 }
 
-// soakHoldsClear reports whether the state meets the Progress gate after the
-// clear: no pod with a fault hold or an incident wait, and a waiting queue in
-// the range of the run without faults. It lists each remaining wait.
-func (d *soakDriver) soakHoldsClear() (bool, []string) {
-	state := d.s.simulation.Snapshot()
+// soakWaits lists the holds, incident waits, and queue excess at one reading.
+func soakWaits(state sim.Snapshot, queue *soakRange, recoveries soakRecoveries) []string {
 	var waits []string
 	for _, vehicle := range state.Vehicles {
 		pod := vehicle.Pod
-		if vehicle.Withdrawn&1 != 0 || pod.WaitReason == sim.BlockedByIncident || pod.WaitReason == sim.NoForwardRoute {
+		if (vehicle.Withdrawn&1 != 0 && recoveries[pod.ID] == nil) || pod.WaitReason == sim.BlockedByIncident || pod.WaitReason == sim.NoForwardRoute {
 			waits = append(waits, fmt.Sprintf("pod %s: hold %d, wait %q, blocked by %q", pod.ID, vehicle.Withdrawn, pod.WaitReason, pod.BlockedBy))
 		}
 	}
-	if d.input.queue != nil && len(state.Pending) > d.input.queue.high {
-		waits = append(waits, fmt.Sprintf("the queue has %d orders, more than the %d of the reference run", len(state.Pending), d.input.queue.high))
+	if queue != nil && len(state.Pending) > queue.high {
+		waits = append(waits, fmt.Sprintf("the queue has %d orders, more than the %d of the reference run", len(state.Pending), queue.high))
 	}
-	return len(waits) == 0, waits
+	return waits
 }
 
-// clearAndSettle is the Progress gate after the clear. The stop entry keeps
-// each sampler live with no new event, the driver clears each active fault by
-// command, and the 30 minutes start at the last clear, with demand running.
+// clearAndSettle checks Progress through the original cutoff. Only the listed
+// recovery holds get more time. The samplers and command driver stay off.
 func (d *soakDriver) clearAndSettle() {
 	d.t.Helper()
 	d.s.simulation.StopIncidentSamplersForTest()
@@ -1071,29 +1070,42 @@ func (d *soakDriver) clearAndSettle() {
 	for _, fault := range d.s.simulation.Snapshot().Faults.Active {
 		d.mustApply(Command{Action: "clearFault", FaultID: fault.ID})
 	}
-	settled := false
+	cutoff := cmp.Or(d.input.settle, soakClearTicks)
+	d.result.ticks += cutoff
+	if !d.checks {
+		for range cutoff {
+			d.step()
+			d.result.queue.add(d.s.simulation.PendingCount())
+		}
+		return
+	}
+	simulation := d.s.simulation
+	drives, err := simulation.RecoveryDrivesForTest()
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	recoveries := newSoakRecoveries(drives, cutoff)
+	d.result.recoveries = recoveries
+	recoveries.observe(0, simulation.RecoveryDriveStateForTest)
+	serial := simulation.IncidentEventsForTest().Serial
 	var waits []string
-	settle := cmp.Or(d.input.settle, soakClearTicks)
-	for tick := int64(1); tick <= settle; tick++ {
+	for tick := int64(1); tick <= cutoff; tick++ {
 		d.step()
-		d.result.queue.add(d.s.simulation.PendingCount())
-		if !d.checks || tick%soakViewTicks != 0 {
+		d.result.queue.add(simulation.PendingCount())
+		recoveries.observe(tick, simulation.RecoveryDriveStateForTest)
+		if tick%soakViewTicks != 0 && tick != cutoff {
 			continue
 		}
 		d.watchEmergencies()
-		if !settled {
-			if ok, remaining := d.soakHoldsClear(); ok {
-				settled, d.result.settleTicks = true, tick
-			} else {
-				waits = remaining
+		if d.result.settleTicks == 0 {
+			waits = soakWaits(simulation.Snapshot(), d.input.queue, recoveries)
+			if len(waits) == 0 {
+				d.result.settleTicks = tick
 			}
 		}
 	}
-	d.result.ticks += settle
-	if !d.checks {
-		return
-	}
-	if !settled {
+	d.checkSettleSerial(serial)
+	if d.result.settleTicks == 0 {
 		d.result.misses = append(d.result.misses, waits...)
 		d.result.misses = append(d.result.misses, "progress after the clear: the gate holds at no time in 30 minutes")
 	}
@@ -1140,6 +1152,7 @@ func runSoak(t *testing.T, input soakInput) soakResult {
 	if len(d.result.refusals) > 0 {
 		t.Logf("refusals preset=%s arm=%s seed=%d branch=%d %s", input.preset, input.arm.name, input.seed, input.branch, soakRefusalText(d.result.refusals))
 	}
+	d.finishRecoveryDrives()
 	if len(d.result.misses) > 0 {
 		t.Errorf("preset %s arm %s seed %d branch %d misses a Progress gate:\n%s", input.preset, input.arm.name, input.seed, input.branch, strings.Join(d.result.misses, "\n"))
 	}

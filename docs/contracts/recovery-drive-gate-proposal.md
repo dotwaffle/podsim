@@ -1,12 +1,12 @@
 # Recovery drive gate proposal
 
-Status: draft for the maintainer, 2026-11-25, parked on the same day.
-The condition of PG-D2 A lapsed, because the berth rule is withdrawn.
-Nothing of it is in the code, and no gate is relaxed by this note.
+Status: the maintainer approved option A for implementation on November 27, 2026.
+The gate applies to new runs.
+The earlier failed runs retain their recorded results.
 
 ## The problem
 
-The gate "Progress after the clear" ([suspension contract](incident-suspension-contract-proposal.md), section 17) asks that no pod has `faultHold` within 30 simulated minutes of the last clear.
+The original gate "Progress after the clear" ([suspension contract](incident-suspension-contract-proposal.md), section 17) required that no pod has `faultHold` within 30 simulated minutes of the last clear.
 Decision S2 and stage 1, section 9.5, make an evacuated pod on a lane drive its original route, empty.
 Its `faultHold` ends only at the arrival.
 So the gate fails for a pod with more than 30 minutes of route left at the clear, however well the traffic moves.
@@ -66,8 +66,9 @@ The failed `far` run stays failed under the gate that it ran with, and HX11 does
 
 ## Decisions for the maintainer
 
-The maintainer chose PG-D1 A and PG-D2 A on 2026-11-25.
-A build needs its own grant.
+The maintainer chose PG-D1 A and PG-D2 A on November 25, 2026.
+The berth trial ended before implementation.
+On November 27 the maintainer approved option A for the Waterloo recovery replay.
 
 | ID | Question | Options | Recommendation |
 | --- | --- | --- | --- |
