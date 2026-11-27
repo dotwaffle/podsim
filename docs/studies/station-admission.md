@@ -410,6 +410,31 @@ The isolated repeat added 5.585 µs against 3.865 µs, or 14.45% of the 38.653 �
 The repeat missed by 1.720 µs.
 Every worst-case maximum passed its own limit, including the 2.055 ms peak on the repeat.
 
+### Server cost of the adopted Wharf layout
+
+All five layouts sustained the requested speed of 60 simulated seconds per wall second in both passes.
+The maintainer requested the HX7 server measurements after the four-emergency HX12 median miss.
+Wharf remains opt-in, with HX12 failed and the desktop review pending.
+
+At `293d8092`, each case started a fresh server with background demand of 10 orders per simulated minute and seed 20260929.
+One Go client streamed the simulation over loopback.
+Each measurement covered 60 wall seconds and started two seconds after the speed change.
+The second pass ran the five cases in reverse order.
+Peak RSS includes project load.
+Wharf matched the release network, and removing its 32 Express pods was the only project change for the same-layout control.
+
+| Project | Achieved speed | Server CPU (s) | Peak RSS (MiB) | GC cycles | Stream (kB/s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ordinary LondonFull | 60.00 / 59.99 | 13.63 / 13.77 | 311.2 / 314.6 | 13 / 13 | 126.2 / 126.3 |
+| Dedicated | 60.00 / 60.00 | 15.13 / 14.70 | 311.4 / 313.6 | 13 / 13 | 135.4 / 134.0 |
+| Shared | 60.00 / 60.00 | 13.91 / 14.07 | 314.3 / 316.5 | 13 / 14 | 126.5 / 126.4 |
+| Wharf | 60.00 / 59.98 | 14.57 / 14.47 | 315.8 / 316.9 | 14 / 14 | 128.0 / 128.1 |
+| Wharf without Express pods | 60.00 / 60.00 | 13.58 / 13.65 | 315.9 / 316.1 | 12 / 13 | 127.4 / 127.5 |
+
+Across the two samples, Wharf averaged 14.52 CPU seconds per measured minute, 3.8% above shared and 6.6% above Wharf without Express pods.
+Compared with shared, Wharf averaged 0.95 MiB more peak RSS and 1.3% more stream bandwidth.
+The Go client supplied no browser frame or responsiveness measurements.
+
 ### Reproduce the native qualification layouts
 
 Use a temporary checkout of `7780936e` to reproduce the original comparison.
