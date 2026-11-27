@@ -154,7 +154,7 @@ func newScenario(config project.Config, focus string) (scenario, error) {
 	}
 	return scenario{
 		orderContract: contract,
-		network: config.Network, fleet: config.Fleet, passengers: passengers, focus: focus,
+		network:       config.Network, fleet: config.Fleet, passengers: passengers, focus: focus,
 		demand: config.Demand, demandProfiles: config.DemandProfiles, railArrivals: config.RailArrivals, railDepartures: config.RailDepartures,
 		faults: config.Faults, emergencies: config.Emergencies, source: config,
 	}, nil
