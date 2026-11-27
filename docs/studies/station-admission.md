@@ -410,6 +410,25 @@ The isolated repeat added 5.585 µs against 3.865 µs, or 14.45% of the 38.653 �
 The repeat missed by 1.720 µs.
 Every worst-case maximum passed its own limit, including the 2.055 ms peak on the repeat.
 
+#### Emergency queue cost on ticks with no reservation request
+
+At `f9e690e8`, four 300-tick samples measured where the four-emergency case spent its time.
+The emergency queue priority calculation took a median of 4.068 µs per tick, compared with 0.030 µs in the reference.
+On 1,028 of the 1,200 emergency ticks, no pod requested a reservation.
+One pod requested a reservation on 168 ticks and two pods on four ticks.
+
+Two temporary builds ran the original four-pair test without the timing probes.
+
+| Change | Median overhead (µs) | Allowed (µs) | Result |
+| --- | ---: | ---: | --- |
+| Cache the end of the queue span for each route and read the current owners each tick | 4.217 | 3.804 | Fail |
+| Skip priority calculation after berth selection if no pod requests a reservation | 1.708 | 3.797 | Pass |
+
+The second build also passed all four maximum-tick checks.
+In a separate replay, its serialized simulation state matched the original after every measured tick in both arms, 600 comparisons in total.
+Section 9.3.1 of the [emergency contract](../contracts/incident-emergency-contract-proposal.md#931-queue-promotion) specifies a queue calculation on each tick.
+The second build would require an exception for ticks with no requests.
+
 ### Server cost of the adopted Wharf layout
 
 All five layouts sustained the requested speed of 60 simulated seconds per wall second in both passes.
