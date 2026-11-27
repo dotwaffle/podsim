@@ -438,11 +438,12 @@ Both mixed runs passed the incident checks, including six saves and six rewinds 
 The default passed 707,071 full and lateral motion checks each, and the shorter layout passed 707,020 of each.
 All 80 observed emergencies on the default and all 78 on the shorter layout met the 600 s deadline.
 
-Keep the current Temple, Turnpike Lane, and Northolt approaches in `london-full`.
+The maintainer kept the current approaches at Temple, Turnpike Lane, and Northolt and closed this combined layout study.
 The shorter layout saves 2,473 m² across the three sites, but mixed-incident mean wait increased by 27.3% on seed 2 and 17.2% on seed 3.
 Completed trips fell by 5.6% and 11.5%, respectively.
 Seed 3 reproduced the loss of service later in the run.
 The queue samples do not identify which incident or station change caused it.
+The [corridor fault comparison](corridor-fault-recovery.md) isolates one pod fault on the adopted layout and traces the return service after clearance.
 
 ## Combined Bank and shorter-station layout
 

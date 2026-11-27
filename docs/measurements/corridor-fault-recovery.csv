@@ -1,0 +1,49 @@
+seed,clock,arm,phase,direction,start_second_exclusive,end_second_inclusive,pod_entries,first_entry_after_start_s,head_stopped_with_reason_s,most_common_wait,seconds_with_most_common_wait,most_common_root,root_location,seconds_with_most_common_root,initial_head,initial_reason,initial_owner,initial_unchanged_stop_s,longest_unchanged_stop_s,first_express_entry_s,first_express_entry_pod,first_express_receiving_approach_s,first_express_receiving_approach_pod
+3,berth,control,fault,out,603,1203,19,32,47,Pod ahead,29,express-13,940GZZLUBNK-01-arrival-link,7,,,,0,21,32,express-02,49,express-01
+3,berth,control,fault,in,603,1203,19,16,294,Junction traffic,273,express-15,940GZZLUWLO-02-in,11,express-09,Junction traffic,express-04,13,23,16,express-13,21,express-09
+3,berth,control,clear_0_5m,out,1203,1503,9,2,150,Pod ahead,103,express-03,940GZZLUBNK-02,13,,,,0,29,2,express-09,11,express-01
+3,berth,control,clear_0_5m,in,1203,1503,7,55,37,Junction traffic,37,express-10,940GZZLUWLO-03-in,10,,,,0,19,55,express-13,11,express-08
+3,berth,control,clear_5_15m,out,1503,2103,16,46,300,Pod ahead,188,express-12,940GZZLUBNK-02,20,express-06,Pod ahead,express-04,5,32,46,express-16,18,express-08
+3,berth,control,clear_5_15m,in,1503,2103,18,14,122,Junction traffic,117,express-13,940GZZLUWLO-03-in,11,,,,0,20,14,express-07,19,express-03
+3,berth,berth,fault,out,603,1203,3,33,0,,0,,,0,,,,0,0,33,express-07,49,express-01
+3,berth,berth,fault,in,603,1203,11,16,600,Blocked by incident,522,i1.1,,522,express-09,Junction traffic,express-04,13,315,16,express-13,,
+3,berth,berth,clear_0_5m,out,1203,1503,5,54,0,,0,,,0,,,,0,0,54,express-02,190,express-02
+3,berth,berth,clear_0_5m,in,1203,1503,1,293,191,Junction traffic,138,express-09,940GZZLUWLO-04,21,express-09,Berth occupied,express-02,6,45,293,express-02,41,express-09
+3,berth,berth,clear_5_15m,out,1503,2103,18,9,270,Pod ahead,216,express-12,940GZZLUBNK-01,38,,,,0,48,9,express-10,58,express-06
+3,berth,berth,clear_5_15m,in,1503,2103,12,84,302,Junction traffic,270,express-16,940GZZLUWLO-03,21,express-13,Berth occupied,express-11,11,26,84,express-09,21,express-13
+3,lane,control,fault,out,639,1239,20,22,66,Pod ahead,48,express-13,940GZZLUBNK-01,12,,,,0,21,22,express-07,13,express-01
+3,lane,control,fault,in,639,1239,17,11,274,Junction traffic,253,express-15,940GZZLUWLO-02-in,11,express-06,Junction traffic,express-09,14,23,32,express-14,34,express-06
+3,lane,control,clear_0_5m,out,1239,1539,7,23,136,Pod ahead,89,express-03,940GZZLUBNK-02,13,express-01,Pod ahead,express-14,10,22,23,express-06,24,express-03
+3,lane,control,clear_0_5m,in,1239,1539,8,19,37,Junction traffic,37,express-10,940GZZLUWLO-03-in,10,,,,0,19,19,express-13,23,express-10
+3,lane,control,clear_5_15m,out,1539,2139,17,10,313,Pod ahead,192,express-12,940GZZLUBNK-02,20,,,,0,32,10,express-16,30,express-10
+3,lane,control,clear_5_15m,in,1539,2139,17,17,136,Junction traffic,131,express-13,940GZZLUWLO-03-in,11,,,,0,20,17,express-09,5,express-01
+3,lane,lane,fault,out,639,1239,2,22,499,Fault stopped,499,i1.1,,499,,,,0,499,22,express-07,13,express-01
+3,lane,lane,fault,in,639,1239,7,11,569,Berth occupied,469,express-08,940GZZLUWLO-01,459,express-06,Junction traffic,express-09,14,324,32,express-14,34,express-06
+3,lane,lane,clear_0_5m,out,1239,1539,8,57,2,Pod ahead,2,express-02,940GZZLUBNK-01-out,2,,,,0,2,57,express-06,132,express-02
+3,lane,lane,clear_0_5m,in,1239,1539,3,186,167,Junction traffic,89,express-08,940GZZLUWLO-01,22,express-12,Berth occupied,express-08,78,78,186,express-02,94,express-12
+3,lane,lane,clear_5_15m,out,1539,2139,16,23,327,Pod ahead,221,express-01,940GZZLUBNK-01,30,,,,0,42,23,express-16,37,express-12
+3,lane,lane,clear_5_15m,in,1539,2139,15,34,31,Junction traffic,17,express-12,940GZZLUWLO-03,14,express-03,Junction traffic,express-01,6,14,34,express-06,14,express-03
+4,berth,control,fault,out,640,1240,18,35,152,Pod ahead,117,express-06,940GZZLUBNK-02,34,london-pod-111,Pod ahead,express-15,13,42,35,express-02,26,express-16
+4,berth,control,fault,in,640,1240,16,11,332,Junction traffic,253,express-07,940GZZLUWLO-02,21,express-09,Berth occupied,express-04,32,47,11,express-11,48,express-09
+4,berth,control,clear_0_5m,out,1240,1540,12,22,9,Junction traffic,9,london-pod-036,940GZZLUBNK-road-in-01,7,,,,0,9,22,express-02,12,express-12
+4,berth,control,clear_0_5m,in,1240,1540,11,24,194,Junction traffic,180,express-06,940GZZLUWLO-02-in,11,express-09,Junction traffic,express-05,14,27,24,express-14,46,express-09
+4,berth,control,clear_5_15m,out,1540,2140,18,42,72,Pod ahead,43,express-09,940GZZLUBNK-01,14,express-09,Junction traffic,london-pod-036,3,19,42,express-07,22,express-03
+4,berth,control,clear_5_15m,in,1540,2140,17,30,329,Junction traffic,244,express-03,940GZZLUWLO-03,19,,,,0,42,30,express-05,54,express-11
+4,berth,berth,fault,out,640,1240,16,24,41,Pod ahead,38,express-13,940GZZLUBNK-01-arrival-link,7,london-pod-111,Pod ahead,express-15,13,21,24,express-04,26,express-16
+4,berth,berth,fault,in,640,1240,16,11,350,Junction traffic,238,express-08,940GZZLUWLO-01,26,express-09,Junction traffic,express-04,8,47,11,express-11,16,express-09
+4,berth,berth,clear_0_5m,out,1240,1540,13,5,7,Junction traffic,4,london-pod-036,940GZZLUBNK-road-in-01,4,,,,0,4,5,express-16,20,express-12
+4,berth,berth,clear_0_5m,in,1240,1540,10,6,180,Junction traffic,145,express-14,940GZZLUWLO-01,15,express-09,Junction traffic,london-pod-189,22,22,6,express-14,30,express-09
+4,berth,berth,clear_5_15m,out,1540,2140,20,16,116,Junction traffic,62,london-pod-183,940GZZLUBNK-road-in-03,11,express-09,Junction traffic,london-pod-036,12,20,16,express-07,32,express-03
+4,berth,berth,clear_5_15m,in,1540,2140,18,9,269,Junction traffic,227,express-10,940GZZLUWLO-01-in,20,express-10,Berth occupied,express-14,13,29,9,express-02,28,express-10
+4,lane,control,fault,out,679,1279,18,16,139,Pod ahead,104,express-06,940GZZLUBNK-02,34,,,,0,42,16,express-04,6,express-01
+4,lane,control,fault,in,679,1279,15,40,331,Junction traffic,284,express-07,940GZZLUWLO-02,21,express-09,Junction traffic,express-04,1,47,40,express-15,9,express-09
+4,lane,control,clear_0_5m,out,1279,1579,11,19,26,Junction traffic,23,london-pod-036,940GZZLUBNK-road-in-01,7,,,,0,12,19,express-04,37,express-13
+4,lane,control,clear_0_5m,in,1279,1579,10,47,190,Junction traffic,151,express-14,940GZZLUWLO-02,18,,,,0,27,47,express-11,7,express-09
+4,lane,control,clear_5_15m,out,1579,2179,19,3,70,Pod ahead,55,express-09,940GZZLUBNK-01,14,express-03,Junction traffic,london-pod-183,8,22,3,express-07,64,express-06
+4,lane,control,clear_5_15m,in,1579,2179,17,2,319,Junction traffic,250,express-03,940GZZLUWLO-03,19,express-11,Junction traffic,express-14,7,42,64,express-09,15,express-11
+4,lane,lane,fault,out,679,1279,2,16,579,Fault stopped,548,i1.1,,548,,,,0,548,16,express-04,6,express-01
+4,lane,lane,fault,in,679,1279,5,40,539,Berth occupied,419,express-06,940GZZLUWLO-03,419,express-09,Junction traffic,express-04,1,238,40,express-15,9,express-09
+4,lane,lane,clear_0_5m,out,1279,1579,8,57,53,Pod ahead,27,london-pod-189,940GZZLUBNK-road-in-03,11,,,,0,23,57,express-03,132,express-02
+4,lane,lane,clear_0_5m,in,1279,1579,5,159,179,Junction traffic,142,express-12,940GZZLUWLO-01-in,11,express-07,Berth occupied,express-06,5,29,207,express-02,40,express-07
+4,lane,lane,clear_5_15m,out,1579,2179,17,4,319,Pod ahead,170,express-07,940GZZLUBNK-01,20,express-08,Junction traffic,london-pod-218,17,37,4,express-11,33,express-09
+4,lane,lane,clear_5_15m,in,1579,2179,15,10,77,Junction traffic,76,express-02,940GZZLUWLO-03-in,10,,,,0,19,10,express-03,17,express-01

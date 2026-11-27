@@ -1,0 +1,220 @@
+diff --git a/internal/session/corridor_fault_test.go b/internal/session/corridor_fault_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/session/corridor_fault_test.go
+@@ -0,0 +1,215 @@
++package session
++
++import (
++	"bufio"
++	"crypto/sha256"
++	"encoding/json/v2"
++	"fmt"
++	"os"
++	"path/filepath"
++	"strconv"
++	"strings"
++	"testing"
++
++	"github.com/dotwaffle/podsim/internal/sim"
++)
++
++const (
++	studyWaterloo     = "940GZZLUWLO"
++	studyOutbound     = "london-link-100-ba-1"
++	studySeconds      = 3600
++	studyFaultSeconds = 600
++)
++
++type studyTrigger struct {
++	Pod                            string
++	Rider, BerthSecond, LaneSecond int
++	Berth                          string
++}
++
++type studyOffer struct {
++	Tick    int64
++	Options sim.TripOptions
++}
++
++func studySchedule(d *soakDriver) []studyOffer {
++	demand := d.s.demand.clone()
++	parties := d.parties
++	var offers []studyOffer
++	for tick := int64(1); tick <= studySeconds*sim.TicksPerSecond; tick++ {
++		if tick%(6*sim.TicksPerSecond) == 0 {
++			from, to := demand.nextPair()
++			offers = append(offers, studyOffer{tick, sim.TripOptions{From: from, To: to, PartySize: 1, SharingConsent: demand.consent, Service: sim.OnDemandService}})
++		}
++		if tick == parties.next {
++			parties.next = tick + parties.interval()
++			c := parties.order()
++			offers = append(offers, studyOffer{tick, sim.TripOptions{From: c.Origin, To: c.Destination, PartySize: c.PartySize, SharingConsent: c.SharingConsent, Service: c.Service, ServiceID: c.ServiceID}})
++		}
++	}
++	return offers
++}
++
++func TestCorridorFault(t *testing.T) {
++	arm, dir := os.Getenv("CORRIDOR_ARM"), os.Getenv("CORRIDOR_DIR")
++	seed, err := strconv.ParseUint(os.Getenv("CORRIDOR_SEED"), 10, 64)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if arm != "control" && arm != "berth" && arm != "lane" {
++		t.Fatalf("unknown arm %q", arm)
++	}
++	d := newSoakDriver(t, soakInput{preset: soakLondonPairedPreset, arm: soakArms["reference"], seed: seed, checks: true, everyTick: true})
++	s := d.s.simulation
++	s.SetPaused(false)
++	s.StopIncidentSamplersForTest()
++	offers := studySchedule(d)
++	encoded, err := json.Marshal(offers)
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Logf("offers=%d digest=%x pattern=%s band=%s", len(offers), sha256.Sum256(encoded), d.config.Demand.Pattern, d.config.Demand.Band)
++	filename := filepath.Join(dir, fmt.Sprintf("seed%d-%s.tsv", seed, arm))
++	file, err := os.Create(filename)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer file.Close()
++	out := bufio.NewWriter(file)
++	triggerFile := filepath.Join(dir, fmt.Sprintf("seed%d-trigger.json", seed))
++	trigger := studyTrigger{}
++	if arm != "control" {
++		data, err := os.ReadFile(triggerFile)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if err := json.Unmarshal(data, &trigger); err != nil {
++			t.Fatal(err)
++		}
++	}
++	offered, finished := 0, 0
++	seenBoard := map[int]bool{}
++	berthVisits := map[string]studyTrigger{}
++	faultID := ""
++	for tick := int64(0); tick <= studySeconds*sim.TicksPerSecond; tick++ {
++		if tick > 0 {
++			for offered < len(offers) && offers[offered].Tick == tick {
++				event := offers[offered]
++				id := 0
++				if s.PendingCount() < QueueLimit {
++					id, err = s.SubmitTripOptions(event.Options)
++					if err != nil {
++						t.Fatal(err)
++					}
++				}
++				fmt.Fprintf(out, "offer\t%d\t%d\t%d\t%s\n", tick, offered, id, event.Options.Service)
++				offered++
++			}
++			s.Step()
++			d.check(false)
++			for _, c := range s.StepCompletions() {
++				fmt.Fprintf(out, "done\t%d\t%d\n", tick, c.RequestID)
++				finished++
++			}
++		}
++		if tick%sim.TicksPerSecond != 0 {
++			continue
++		}
++		second := int(tick / sim.TicksPerSecond)
++		state := s.Snapshot()
++		if state.Tick != tick || state.Completed != finished {
++			t.Fatalf("clock or ledger at %d", tick)
++		}
++		for _, v := range state.Vehicles {
++			for _, r := range v.Riders {
++				if r.BoardedTick > 0 && !seenBoard[r.ID] {
++					fmt.Fprintf(out, "board\t%d\t%d\t%d\n", r.BoardedTick, r.ID, r.RequestedTick)
++					seenBoard[r.ID] = true
++				}
++			}
++			p := v.Pod
++			if arm == "control" && trigger.Pod == "" && second >= 600 && v.PlatoonID == "" && len(v.Riders) > 0 {
++				r := v.Riders[0]
++				if !r.Completed && r.From == studyWaterloo && r.Service == sim.ExpressServiceChoice {
++					if p.Activity == sim.Boarding && p.StationID == studyWaterloo && p.BerthID != "" {
++						berthVisits[p.ID] = studyTrigger{Pod: p.ID, Rider: r.ID, BerthSecond: second, Berth: p.BerthID}
++					}
++					if visit, ok := berthVisits[p.ID]; ok && visit.Rider == r.ID && p.LaneID == studyOutbound && p.LaneDistance >= 50 {
++						trigger = visit
++						trigger.LaneSecond = second
++						data, err := json.Marshal(trigger)
++						if err != nil {
++							t.Fatal(err)
++						}
++						if err := os.WriteFile(triggerFile, data, 0600); err != nil {
++							t.Fatal(err)
++						}
++						t.Logf("trigger %+v", trigger)
++					}
++				}
++			}
++			if arm != "control" && p.ID == trigger.Pod {
++				start, location := trigger.BerthSecond, p.StationID == studyWaterloo && p.BerthID == trigger.Berth && p.Activity == sim.Boarding
++				if arm == "lane" {
++					start, location = trigger.LaneSecond, p.LaneID == studyOutbound && p.LaneDistance >= 50
++				}
++				if second == start {
++					if !location || len(v.Riders) == 0 || v.Riders[0].ID != trigger.Rider || v.Riders[0].Completed {
++						t.Fatalf("target drift at %d: %+v", second, p)
++					}
++					faultID, err = s.Fault(sim.FaultRequest{PodID: p.ID})
++					if err != nil {
++						t.Fatal(err)
++					}
++					d.check(true)
++					t.Logf("fault %s on %s berth=%s lane=%s at %.1fm second=%d", faultID, p.ID, p.BerthID, p.LaneID, p.LaneDistance, second)
++				}
++				if second == start+studyFaultSeconds {
++					if err := s.ClearFault(faultID); err != nil {
++						t.Fatal(err)
++					}
++					d.check(true)
++					t.Logf("cleared %s at second=%d", faultID, second)
++				}
++			}
++		}
++		writeCorridorSample(out, second, state)
++	}
++	if offered != len(offers) || trigger.Pod == "" || trigger.LaneSecond+studyFaultSeconds+900 > studySeconds || (arm != "control" && faultID == "") {
++		t.Fatal("incomplete schedule, intervention or recovery")
++	}
++	if err := out.Flush(); err != nil {
++		t.Fatal(err)
++	}
++	t.Logf("checked ticks=%d full=%d lateral=%d", s.Tick(), d.fullChecks, d.lateralChecks)
++}
++
++func writeCorridorSample(out *bufio.Writer, second int, state sim.Snapshot) {
++	fmt.Fprintf(out, "sample\t%d\t%d\t%d\t%d\t%d\t%d\n", second, state.Submitted, state.Completed, state.Interrupted, len(state.Pending), len(state.Faults.Active))
++	if second%60 == 0 {
++		for _, r := range state.Pending {
++			fmt.Fprintf(out, "pending\t%d\t%d\t%s\t%d\n", second, r.ID, r.Service, r.RequestedTick)
++		}
++	}
++	for _, b := range state.Berths {
++		if strings.HasPrefix(b.ID, studyWaterloo+"-") {
++			fmt.Fprintf(out, "berth\t%d\t%s\t%s\t%s\n", second, b.ID, b.Occupant, b.ReservedBy)
++		}
++	}
++	pods := make(map[string]sim.Pod, len(state.Vehicles))
++	for _, v := range state.Vehicles {
++		pods[v.Pod.ID] = v.Pod
++	}
++	keep := map[string]bool{}
++	for _, v := range state.Vehicles {
++		p := v.Pod
++		if !strings.HasPrefix(p.LaneID, "london-link-100-") && p.LaneID != "940GZZLUBNK-road-in-08" && p.LaneID != "940GZZLUWLO-road-in-01" {
++			continue
++		}
++		for p.ID != "" && !keep[p.ID] {
++			keep[p.ID] = true
++			fmt.Fprintf(out, "pod\t%d\t%s\t%s\t%.2f\t%.4f\t%s\t%s\t%s\n", second, p.ID, p.LaneID, p.LaneDistance, p.Speed, p.WaitReason, p.BlockedBy, p.BerthID)
++			p = pods[p.BlockedBy]
++		}
++	}
++}
