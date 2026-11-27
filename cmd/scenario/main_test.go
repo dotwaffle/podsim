@@ -122,22 +122,22 @@ func TestRunWithoutFlagsKeepsPresets(t *testing.T) {
 		"rail-hub-incidents":         "7d3d1c4309452899e666eee478b96923f39b03c32ac7903aaf16591d90167ca3",
 		"scale100":                   "b8e952d7a1ae2f0fa1cc9f2022742b54cb101ffff78771d1a96cbec4552eac0f",
 		"london-central":             "4fe988e97c3bf869c56eb6af59dd24f0885f2ab5d977eb9a91a8202acc53acc7",
-		"london-full":                "21120e39d9efd9bae1903ebc11ee95d86ed8d5f7ab284e463a7bb71626630a3f",
-		"london-full:shared-compact": "21120e39d9efd9bae1903ebc11ee95d86ed8d5f7ab284e463a7bb71626630a3f",
+		"london-full":                "7455d16fc5f2d6cea3e18fcb057e9f20cb63e467b7af496e2fa38a793be13744",
+		"london-full:shared-compact": "7455d16fc5f2d6cea3e18fcb057e9f20cb63e467b7af496e2fa38a793be13744",
 		"london-full:none":           "66be4a220537418a674e8a90a37e9bc8d898633f71158177faecf22b3eedbbaa",
 		"london-full:shared":         "07d16bb8369f12942e43fee113e11cdc2eb4d4b8cdc4e2d1a184d4f98a6d96f8",
-		"london-full:wharf":          "f48829597bfb3c4b25cd9240607c7739afaa313fa47de6f33d145666657adaed",
+		"london-full:wharf":          "e221617031499893a6d7f11ebf62029b774791f401a216b410db8841671187db",
 		"london-full:hubs":           "0ac33f5c9cd43aeac2303d07e6740f1bdb2002825489f069e873ea8535f6050e",
 	}
 	// networks holds the network SHA-256 of the summary line of the London
 	// presets.
 	networks := map[string]string{
 		"london-central":             "088a6fed356a6e6673638df361c6357f511d02868a6e6b154807ad248568cbf7",
-		"london-full":                "bd6acb4a958b09bd52836fd16cb762345008494f572baed31a5c0742b83fb865",
-		"london-full:shared-compact": "bd6acb4a958b09bd52836fd16cb762345008494f572baed31a5c0742b83fb865",
+		"london-full":                "fde1ae10d2b1103236ede6a2dbd8d310171dc4aae2b92ca871592962acbeb211",
+		"london-full:shared-compact": "fde1ae10d2b1103236ede6a2dbd8d310171dc4aae2b92ca871592962acbeb211",
 		"london-full:none":           "03d04786f72780fe4e0e1a65ee90eefcb8e20fc78ddd0c2b0600556cbea79ec5",
 		"london-full:shared":         "cba69149281760dbba334323497b9d94cb1d3a980a631b68de0be45e78aac6bb",
-		"london-full:wharf":          "d68a69b8c326f292f7c3a7839b51bf9837c5e714287f60470436781705217359",
+		"london-full:wharf":          "e4ac6a120d356f25e58e452bbf40c174ade4695081434019d09e5677c0087092",
 		"london-full:hubs":           "fa153ec8f8c85e98d8e056155e8915240ccca405efa62d0e5fad22909f660196",
 	}
 	for key, want := range tests {

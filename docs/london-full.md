@@ -64,6 +64,8 @@ The converter and provenance retain exact totals before rounding.
 ## Capacity and geometry
 
 The local default has 343 pods, 734 passenger berths, 52 parking berths, 4,498 nodes, and 7,797 lanes.
+Bank has 40 m more track between its entry and berth rows.
+Queensbury, Balham, and Chalk Farm each have 10 m shorter access roads.
 The plain network used in the capacity studies has 327 pods, 770 berths, 5,740 nodes, and 9,024 lanes.
 Each passenger site starts with one pod and two berths.
 A Compact station has four bays in place of its berths.
@@ -190,7 +192,7 @@ Its network SHA-256 is `cba69149281760dbba334323497b9d94cb1d3a980a631b68de0be45e
 `london-full:wharf` is the first pair of the [Express London hubs](design/london-hubs-d8-d9.md) design.
 It is `london-full:shared` with a second Express pair on shared track, London Bridge and Canary Wharf, and a comb beside London Bridge.
 The two pairs share no Express route.
-The changes of the first pair do not change.
+Waterloo has 60 m more track between its entry and the first berth row.
 
 ```sh
 mise run scenario -- -preset london-full -express wharf -output /tmp/podsim-london-full-wharf.json
@@ -207,20 +209,21 @@ mise run scenario -- -preset london-full -express wharf -output /tmp/podsim-lond
 | Pods | 327 Compact, 16 Express | 327 Compact, 32 Express |
 | Nodes and lanes | 5,790 and 9,089 | 5,840 and 9,156 |
 | Shape pairs | 47 | 53 |
-| Network SHA-256 | `cba69149...` | `d68a69b8...` |
+| Network SHA-256 | `cba69149...` | `e4ac6a12...` |
 
 The curve removes the one refusal of the bank audit, between `940GZZLULNB-road-out-01` and link 089.
 The second comb has 16 berths and parts of 41 m, like the first, and no exemption in the layout audit.
 The variant has the one tail warning of `london-full:shared`.
 The capacity flags do not apply to it.
-Its network SHA-256 is `d68a69b8c326f292f7c3a7839b51bf9837c5e714287f60470436781705217359`.
-The variant is opt-in and is not qualified: the [Express wharf qualification](contracts/express-wharf-qualification-proposal.md) gives the rows and their status.
+Its network SHA-256 is `e4ac6a120d356f25e58e452bbf40c174ade4695081434019d09e5677c0087092`.
+The variant is opt-in and still awaits formal qualification.
+The [Wharf contract](contracts/express-wharf-qualification-proposal.md) records the original result, and the [replay](studies/station-admission.md#branch-and-ci-checks) covers the longer approach.
 
 ### Shared Express Wharf Hubs variant
 
 `london-full:hubs` is decision HB-D19 C of the [Express London hubs](design/london-hubs-d8-d9.md) design (section 13).
-It is `london-full:wharf` with Express services between London Bridge and Waterloo, and between Waterloo and Canary Wharf.
-It changes no geometry, because the three hubs have their Express shape already.
+It uses the original Wharf geometry and adds Express services between London Bridge and Waterloo, and between Waterloo and Canary Wharf.
+It keeps the original Waterloo approach length.
 
 ```sh
 mise run scenario -- -preset london-full -express hubs -output /tmp/podsim-london-full-hubs.json
@@ -235,7 +238,7 @@ mise run scenario -- -preset london-full -express hubs -output /tmp/podsim-londo
 | Pods | 327 Compact, 32 Express | The same |
 | Nodes and lanes | 5,840 and 9,156 | The same |
 | Shape pairs | 53 | 67 |
-| Network SHA-256 | `d68a69b8...` | `fa153ec8...` |
+| Network SHA-256 | `e4ac6a12...` | `fa153ec8...` |
 
 London Bridge to Waterloo is 1,991 m by chord, and Waterloo to London Bridge is 2,055 m.
 The route between Waterloo and Canary Wharf passes through London Bridge on `940GZZLULNB-move-04-01` and `940GZZLULNB-move-01-04`.

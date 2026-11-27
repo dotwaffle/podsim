@@ -24,6 +24,8 @@ type sharedTrackGeometry struct {
 	// junction center of a hub, by station. A hub that is not in the map
 	// keeps londonStationThroatDepth.
 	throat map[string]float64
+	// approachExtension moves the berth rows this many meters away from the entry.
+	approachExtension map[string]float64
 	// turn holds the turn of a hub about its junction center, in degrees,
 	// by station. A positive turn increases the heading of the axis.
 	turn map[string]float64
@@ -422,6 +424,21 @@ func (g sharedTrackGeometry) apply(n *sim.Network) error {
 			p := n.Nodes[nodes[node]].Position
 			dx, dy := p.X-frame.center.X, p.Y-frame.center.Y
 			set(node, sim.Point{X: frame.center.X + dx*cos - dy*sin, Y: frame.center.Y + dx*sin + dy*cos})
+		}
+	}
+	for id, meters := range g.approachExtension {
+		station, ok := n.Station(id)
+		if !ok || len(station.Berths) == 0 {
+			return fmt.Errorf("no berth rows at hub %q", id)
+		}
+		entry := n.Nodes[nodes[station.Entry]].Position
+		first := n.Nodes[nodes[station.Berths[0].ID+"-arrival"]].Position
+		shift := scale(londonUnit(add(first, scale(entry, -1))), meters)
+		for _, berth := range station.Berths {
+			for _, id := range []string{berth.Node, berth.ID + "-arrival", berth.ID + "-departure"} {
+				node := &n.Nodes[nodes[id]]
+				node.Position = add(node.Position, shift)
+			}
 		}
 	}
 	for _, curve := range g.curves {

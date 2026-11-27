@@ -70,5 +70,7 @@ func generateLondonFullSharedExpressWharf() (project.Config, error) {
 // londonFullSharedExpressWharfPreset returns the preset from c, which is a
 // LondonFull project that the caller owns.
 func londonFullSharedExpressWharfPreset(c project.Config) (project.Config, error) {
-	return londonFullSharedTrack(c, sharedTrackPresetLine(), wharfLine())
+	line := sharedTrackPresetLine()
+	line.geometry.approachExtension = map[string]float64{expressWaterloo: 60}
+	return londonFullSharedTrack(c, line, wharfLine())
 }

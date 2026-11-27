@@ -22,7 +22,8 @@ import (
 // the fleet).
 func TestWharfHubsPreset(t *testing.T) {
 	t.Parallel()
-	base, err := londonFullSharedExpressWharfPreset(LondonFull())
+	// Hubs uses the original Waterloo approach from the Wharf design.
+	base, err := londonFullSharedTrack(LondonFull(), sharedTrackPresetLine(), wharfLine())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +193,7 @@ func TestWharfHubsKeepsPresets(t *testing.T) {
 		{"LondonFull", LondonFull().Network, "03d04786f72780fe4e0e1a65ee90eefcb8e20fc78ddd0c2b0600556cbea79ec5"},
 		{"LondonFull Express", LondonFullExpress().Network, "3aa0a2eb9e99eab4ea80ecfad481c7718b57cd38e0b35876b44b5ab5dc1d22e5"},
 		{"LondonFull Shared Express", shared.Network, "cba69149281760dbba334323497b9d94cb1d3a980a631b68de0be45e78aac6bb"},
-		{"LondonFull Shared Express Wharf", wharf.Network, "d68a69b8c326f292f7c3a7839b51bf9837c5e714287f60470436781705217359"},
+		{"LondonFull Shared Express Wharf", wharf.Network, "e4ac6a120d356f25e58e452bbf40c174ade4695081434019d09e5677c0087092"},
 		{"LondonFull Shared Express Wharf Hubs", cached.Network, "fa153ec8f8c85e98d8e056155e8915240ccca405efa62d0e5fad22909f660196"},
 	} {
 		data, err := jsonv2.Marshal(test.network, json.DefaultOptionsV1())

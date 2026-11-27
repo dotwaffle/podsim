@@ -256,7 +256,7 @@ The separate Wharf trial adds 60 m at Waterloo, about 7,486 m².
 The combined layout drained all 6,282 parties across 27 matched schedules.
 Each p95 below is the mean of the three seed p95 values.
 
-| Load | Mean wait, current / combined (s) | p95 wait, current / combined (s) |
+| Load | Mean wait, original / combined (s) | p95 wait, original / combined (s) |
 | --- | ---: | ---: |
 | Bank, alternating arrivals and departures | 378.4 / 343.7 | 1,206.5 / 1,057.7 |
 | Queensbury departure burst | 1,180.0 / 1,178.2 | 1,562.6 / 1,551.8 |
@@ -267,7 +267,7 @@ Each p95 below is the mean of the three seed p95 values.
 
 At Bank, mean order-to-alight time fell from 1,881.4 to 1,692.3 s.
 The previously failing incident branch cleared all 12 emergencies within the deadline.
-The longest took 141.6 s, compared with 767.7 s on the local default.
+The longest took 141.6 s, compared with 767.7 s on the original paired layout.
 
 ### Six-hour incident runs
 
@@ -282,7 +282,7 @@ Both release runs finished inside the two-hour wall limit with no demotions or l
 
 In Wharf's previously failing mixed seed 2, the longer approach cut mean wait from 634.9 to 420.2 s and peak queue from 200 to 150 orders.
 Settling after the last fault cleared, with demand still running, took longer, from 221 to 524 s on Wharf seed 2 and from 15 to 677 s on seed 1.
-For the combined Bank layout, mixed queues took 428 and 819 s to settle, compared with 127 and 44 s on the current default.
+For the combined Bank layout, mixed queues took 428 and 819 s to settle, compared with 127 and 44 s on the original paired layout.
 
 ### Branch and CI checks
 
@@ -304,12 +304,24 @@ Even at the posted limits, it needed at least 1,891 s to reach its destination.
 The pod moved at every one-second sample and had 1,323 m left when the 1,800 s deadline expired.
 It released its hold by second 1,902, after reaching White City berth 01.
 The extra 102 s were observed after the qualification measurement ended.
-The [recovery drive proposal](../contracts/recovery-drive-gate-proposal.md) discusses how to evaluate an empty recovery whose route takes longer than the gate allows.
+The maintainer adopted the 60 m Waterloo extension for the opt-in Wharf preset and approved the [empty recovery deadline](../contracts/recovery-drive-gate-proposal.md#option-a-in-detail).
+The native export matches the release candidate byte for byte.
+
+The amended gate passed on the same seed and branch.
+At the last clear the remaining lanes and compatible berth path gave pod 020 a baseline of 56,838 ticks (1,894.60 s).
+Its deadline was 110,838 ticks (3,694.60 s).
+It reached the berth at tick 57,051 and released its hold at tick 57,052.
+The 3,052 ticks beyond the original cutoff took 3.48 wall seconds.
+All other progress predicates held together at the first one-second sample.
+The incident arm again completed 1,584 trips, interrupted 25, and recorded no late emergency among 15.
+Mean passenger wait was 209.5 s and the queue peaked at 93.
+The original reference and incident results matched for demand, commands, safety checks, queues, waits, and incident counters through the 30-minute cutoff.
+The earlier failure remains on record under its original gate.
 
 ### Tick timing and qualification status
 
 The combined layout passed the emergency worst-case test and the cold and warm sampled-tick and choice tests.
-The timed incident soak failed in both batches.
+The timed incident soak failed in the first two batches.
 It compares each incident run with a reference on the same preset and seed.
 The maximum may be at most twice the reference, and the median at most 10% above it.
 
@@ -321,8 +333,22 @@ The maximum may be at most twice the reference, and the median at most 10% above
 Seed 1 passed on the rerun, with maxima of 16.156 and 15.410 milliseconds.
 The earlier shared layout also missed the initial timing gate but passed on the rerun.
 The measurements leave the source of the variation open.
-The combined candidate remains a study and the current local `shared-compact` preset remains the default.
-Wharf failed its branch progress gate, so its conditional server-cost and tick-timing runs were skipped.
+A diagnostic repeat passed the two seeds that had missed a limit.
+The maintainer then approved local adoption if one complete isolated batch passed on the exact candidate.
+The three incident medians and maxima below passed both limits on November 27, 2026.
+
+| Seed | Median, incident / reference (µs) | Maximum, incident / reference (ms) |
+| ---: | ---: | ---: |
+| 1 | 74.250 / 72.987 | 10.765 / 8.017 |
+| 2 | 77.756 / 74.189 | 9.947 / 8.133 |
+| 3 | 80.181 / 77.016 | 14.619 / 7.444 |
+
+The combined layout is now the local `shared-compact` default.
+Its network SHA-256 is `fde1ae10d2b1103236ede6a2dbd8d310171dc4aae2b92ca871592962acbeb211`.
+The archived release export matches the adopted preset byte for byte.
+Formal qualification still requires desktop review.
+
+The original Wharf branch miss stopped the conditional server-cost and tick-timing runs in that batch.
 
 ### Server cost of the combined layout
 
@@ -342,7 +368,7 @@ The desktop Chrome check and maintainer acceptance of these measurements remain 
 
 ### Reproduce the native qualification layouts
 
-Use a temporary checkout of the revision containing this study.
+Use a temporary checkout of `7780936e` to reproduce the original comparison.
 The [native generator patch](../../tools/londonfull/station_qualification_study.patch) recreates both measured candidates.
 The fixtures include effective fault settings.
 
@@ -361,7 +387,7 @@ Use `test:express-wharf` and `london-full:wharf` for the Waterloo extension.
 
 The [per-schedule measurements](../measurements/station-admission.csv) include the passenger counts, wait and journey times, and stopped feeder-head samples on each road.
 
-Export the current local default before applying a study patch.
+Use the local default at `7780936e` as the control for these historical screens.
 The footprint patch can also generate historical layouts and changes the generator for that purpose.
 
 ```sh

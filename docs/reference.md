@@ -557,10 +557,10 @@ An explicit Express variant other than `none` refuses capacity flags.
 | `-express` | Key | Network | Pods |
 | --- | --- | --- | --- |
 | `none` | `london-full` | LondonFull. | 327 Compact |
-| `shared-compact` (local default) | `london-full:shared-compact` | Paired curves at 287 ordinary stations on the Waterloo to Bank shared network. The [incident progress gate failed](studies/shared-compact-qualification.md). | 327 Compact, 16 Express |
+| `shared-compact` (local default) | `london-full:shared-compact` | Paired curves at 287 ordinary stations on the Waterloo to Bank shared network. Bank has a 40 m longer approach. [Desktop qualification is pending](studies/shared-compact-qualification.md). | 327 Compact, 16 Express |
 | `shared` | `london-full:shared` | LondonFull Shared Express: LondonFull with Express on the link 100 track between Waterloo and Bank, shared with Compact pods, and Express parking beside Waterloo. | 327 Compact, 16 Express |
 | `wharf` | `london-full:wharf` | LondonFull Shared Express Wharf: `shared` with a second Express pair on shared track, London Bridge and Canary Wharf, and a second Express parking beside London Bridge. | 327 Compact, 32 Express |
-| `hubs` | `london-full:hubs` | LondonFull Shared Express Wharf Hubs: `wharf` with Express pairs on shared track between London Bridge and Waterloo, and between Waterloo and Canary Wharf. | 327 Compact, 32 Express |
+| `hubs` | `london-full:hubs` | Original Wharf layout with Express pairs on shared track between London Bridge and Waterloo, and between Waterloo and Canary Wharf. | 327 Compact, 32 Express |
 
 Add `-generated-express` to an Express variant to set `generatedOrderConsent` to `shared` and `generatedExpress` to true.
 Turn on demand in the running session to generate trips.
@@ -627,13 +627,14 @@ mise run scenario -- -preset london-full -express shared -output /tmp/podsim-lon
 
 The `london-full:wharf` variant adds the first pair of the [Express London hubs](design/london-hubs-d8-d9.md) design to `london-full:shared`, which does not change.
 It adds two Express services between London Bridge and Canary Wharf, on links 089, 088, and 154 through Bermondsey and Canada Water, and 16 Express pods at `express-parking-lnb`, a comb beside London Bridge.
+Waterloo has a 60 m longer approach.
 The roads of the two new hubs are straight, except `940GZZLULNB-road-out-01`, which is curved.
 The two pairs share no Express route.
 The variant is opt-in and is not qualified.
 
-The `london-full:hubs` variant adds decision HB-D19 C of the hubs design to `london-full:wharf`, which does not change.
+The `london-full:hubs` variant adds decision HB-D19 C of the hubs design to the original Wharf layout.
 It adds four Express services: between London Bridge and Waterloo through Southwark on links 280 and 350, and between Waterloo and Canary Wharf on these links and the links of the wharf pair.
-It changes no geometry, and it adds no comb and no pod.
+It retains the original approach at Waterloo and the two existing combs.
 The two Express networks become one, so each Express pod can serve each service, and an idle Express pod goes to the first Express parking in network order, `express-parking`.
 The variant is opt-in and is not qualified.
 

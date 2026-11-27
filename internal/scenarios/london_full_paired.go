@@ -11,7 +11,13 @@ import (
 // generateLondonFullPaired gives ordinary two- and three-berth stations
 // independent curved approaches on both sides of their through lane.
 func generateLondonFullPaired() (project.Config, error) {
-	c, err := generateLondonFullSharedExpress()
+	c, err := GenerateLondonFull()
+	if err != nil {
+		return project.Config{}, err
+	}
+	line := sharedTrackPresetLine()
+	line.geometry.approachExtension = map[string]float64{expressBank: 40}
+	c, err = londonFullSharedTrack(c, line)
 	if err != nil {
 		return project.Config{}, err
 	}
@@ -38,7 +44,7 @@ func generateLondonFullPaired() (project.Config, error) {
 		}
 		pairLondonBerths(station, nodes, lanes)
 		switch station.ID {
-		case "940GZZLUHOH", "940GZZBPSUST": // Harrow-on-the-Hill and Battersea Power Station
+		case "940GZZLUHOH", "940GZZBPSUST", "940GZZLUQBY", "940GZZLUBLM", "940GZZLUCFM":
 			shortenLondonStationAccess(station, nodes, lanes)
 		}
 	}

@@ -1,22 +1,26 @@
 # Qualification of the local LondonFull default
 
-The local default has not qualified.
-The incident branch soak failed its emergency progress and queue gates.
+The local default now uses the 40 m longer Bank approach and 10 m shorter approaches at Queensbury, Balham, and Chalk Farm.
+Its [release, branch, and timing results](station-admission.md#tick-timing-and-qualification-status) passed on the exported layout.
 The local `shared-compact` default has Waterloo to Bank Express service in both directions.
 It has 327 Compact and 16 Express pods, 4,498 nodes, 7,797 lanes, 313 stations and depots, and 786 berths.
 The separately selectable `shared` variant holds the earlier qualified geometry.
 The maintainer kept the desktop Chrome review pending for `shared-compact` on November 27, 2026.
 The [shared-track contract](../contracts/express-shared-track-qualification-proposal.md) defines rows SX1 through SX13.
 
+## Earlier geometry
+
+The measurements below describe the first paired layout, before the Bank extension.
+Its incident branch soak failed the emergency progress and queue gates.
 The fixture contains the network, placements, directed services, platoon limit, and effective fault settings.
 Its gzip SHA-256 is `6eee323db83fae3155fe0e62e01570d4336a6d574aef253fcbf5d86cd47e4005`.
 The fixture test compares the decoded contents with the generator.
 
-## Automated evidence
+## Automated evidence for the first paired layout
 
 The fixture matched the generator.
 Both layouts support all 20 routes between the five Waterloo and two Bank berths and all 224 routes between the hubs and the 16 Express parking berths.
-On the local default, the motion test compared 2,469,600 indexed and reference envelopes in 7,200 ticks.
+On the first paired layout, the motion test compared 2,469,600 indexed and reference envelopes in 7,200 ticks.
 Express and Compact pods shared link 100 for 4,067 ticks.
 The test restored physical checkpoints during mixed traffic, a fault, an emergency, and a platoon link.
 The shape sweeps covered 47 shape pairs and 97 merge or split pairs with an Express lane.
@@ -68,7 +72,7 @@ All 334 observed emergency records stayed within the 600 s limit.
 | 2 | Incidents | 4,953 | 116 | 200 | 44 s | 344.0 s |
 
 The routine branch test restores a warm state and rewinds six times.
-Its Bank failure above remains open on the local default.
+The combined layout subsequently passed that branch and the other eight checked branches.
 
 ### CPU cost of the release checks
 
@@ -91,7 +95,7 @@ Each pair of numbers shows the first and second samples.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Ordinary LondonFull (`none`) | 60.00 / 60.02 | 14.31 / 14.04 | 14 / 12 | 317.5 / 317.1 | 126.2 / 126.2 |
 | Dedicated fixture | 60.03 / 60.03 | 15.15 / 17.96 | 13 / 14 | 320.0 / 317.8 | 135.4 / 135.5 |
-| Local default (`shared-compact`) | 60.03 / 60.07 | 13.94 / 15.12 | 14 / 14 | 303.1 / 301.4 | 124.7 / 124.7 |
+| First paired layout (`shared-compact`) | 60.03 / 60.07 | 13.94 / 15.12 | 14 / 14 | 303.1 / 301.4 | 124.7 / 124.7 |
 | Local geometry without the 16 Express pods | 60.03 / 60.03 | 14.13 / 13.96 | 13 / 13 | 301.3 / 303.3 | 125.7 / 125.4 |
 
 All four projects sustained the requested speed.
