@@ -261,7 +261,9 @@ func encodedModel(t *testing.T) decodedModel {
 // The ride page finds the parts and the eye by these node names.
 func TestModelNodes(t *testing.T) {
 	m := encodedModel(t)
-	want := []string{"shell", "glass", "gear", "cabin", "seat", "eye", "mapScreen", "speedScreen", "routeScreen", "banner"}
+	want := []string{"shell", "glass", "gear", "cabin", "seat", "trim", "metal", "floor",
+		"doorLeftShell", "doorLeftGlass", "doorLeftLining", "doorLeftSeal",
+		"doorRightShell", "doorRightGlass", "doorRightLining", "doorRightSeal", "eye", "mapScreen", "speedScreen", "routeScreen", "banner"}
 	if !equalStrings(m.names, want) {
 		t.Fatalf("nodes = %v, want %v", m.names, want)
 	}
@@ -365,13 +367,13 @@ func TestModelSightLines(t *testing.T) {
 		{"ahead", vec3{0, 0, 1}, "glass"},
 		{"ahead and down", vec3{0, -0.15, 1}, "glass"},
 		{"ahead to the left", vec3{0.3, 0, 1}, "glass"},
-		{"left", vec3{1, 0, 0}, "glass"},
-		{"right", vec3{-1, 0, 0}, "glass"},
+		{"left", vec3{1, 0, 0}, "doorLeftGlass"},
+		{"right", vec3{-1, 0, 0}, "doorRightGlass"},
 		{"behind", vec3{0, 0, -1}, "glass"},
 		{"up", vec3{0, 1, 0}, "cabin"},
-		{"down", vec3{0, -1, 0}, "cabin"},
-		{"at the dashboard", vec3{0, -0.6, 1}, "cabin"},
-		{"at the front pillar", vec3{0.62, 0, 1}, "cabin"},
+		{"down", vec3{0, -1, 0}, "floor"},
+		{"at the dashboard", vec3{0, -0.6, 1}, "trim"},
+		{"at the front pillar", vec3{0.62, 0, 1}, "trim"},
 		{"beside the front pillar", vec3{0.58, 0, 1}, "glass"},
 		{"below the horizon", vec3{0, -0.2, 1}, "glass"},
 		{"up through the front dome", vec3{0, 0.5, 1}, "glass"},

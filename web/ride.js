@@ -194,7 +194,7 @@
   const MODULE_LIMIT = 64 * 1024 * 1024;
   // LOOK_SWITCHES are the parts of the visual polish. lookOptions gives
   // each one, so the maintainer can compare the look with and without it.
-  const LOOK_SWITCHES = ["tint", "rail", "taper", "sky", "gloss", "lights", "signs", "fx", "fov"];
+  const LOOK_SWITCHES = ["tint", "rail", "taper", "sky", "gloss", "lights", "signs", "fx", "fov", "platforms", "corridor"];
   // The map tiles get this color, so the guideway stands out over the
   // bright map.
   const TILE_TINT = [0.78, 0.81, 0.85];
@@ -736,6 +736,21 @@
   function writePodMatrix(out, offset, x, top, z, yaw) {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     out.set([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, x, top + POD_HEIGHT / 2, z, 1], offset);
+  }
+
+  function doorFraction(previous, open, speed, seconds) {
+    if (speed > 0) return 0;
+    const step = Math.max(0, seconds) / 0.5;
+    return open ? Math.min(1, previous + step) : Math.max(0, previous - step);
+  }
+
+  // Apply the local plug-door travel to the same world pose as the body.
+  function writeDoorMatrix(out, body, at, fraction) {
+    for (let i = at; i < at + 16; i++) out[i] = body[i];
+    if (fraction === 0) return;
+    const [dx, dz] = root.RideDoors.offset("right", fraction);
+    out[at + 12] += body[at] * dx + body[at + 8] * dz;
+    out[at + 14] += body[at + 2] * dx + body[at + 10] * dz;
   }
 
   // parsePodModel reads web/pod.glb, which internal/cmd/podmodel writes. It
@@ -1668,12 +1683,30 @@
     gearMaterial.specularColor = new B.Color3(0.1, 0.1, 0.1);
     gear.material = gearMaterial;
 
-    const mesh = B.Mesh.MergeMeshes([shell, glass, gear], true, true, undefined, false, true);
+    const body = [shell, glass, gear];
+    let door = null;
+    if (model && model.parts.doorRightShell) {
+      const panel = (name, material) => {
+        const mesh = modelMesh(B, scene, name, model.parts[name], cls, model);
+        mesh.material = material;
+        return mesh;
+      };
+      const leaves = (side) => {
+        const names = root.RideDoors.parts(side);
+        return [panel(names.shell, shellMaterial), panel(names.glass, glassMaterial), panel(names.seal, gearMaterial)];
+      };
+      body.push(...leaves("left"), panel("floor", gearMaterial));
+      door = B.Mesh.MergeMeshes(leaves("right"), true, true, undefined, false, true);
+      door.name = `boarding-door-${cls.name}`;
+      door.alwaysSelectAsActiveMesh = true;
+      door.isPickable = false;
+    }
+    const mesh = B.Mesh.MergeMeshes(body, true, true, undefined, false, true);
     mesh.name = `pod-${cls.name}`;
     mesh.isPickable = false;
     // The instances move every frame and cover the whole network.
     mesh.alwaysSelectAsActiveMesh = true;
-    return { mesh, shellMaterial };
+    return { mesh, shellMaterial, door };
   }
 
   // fresnel returns the Fresnel parameters of a reflection that is level
@@ -1695,7 +1728,7 @@
   // for each material. The seat view places it at the ridden pod. It
   // returns the mesh and the materials by part name.
   function buildModelCabin(B, scene, cls, model) {
-    const names = ["cabin", "seat"].filter((name) => model.parts[name]), materials = {};
+    const names = ["cabin", "seat", "floor", "trim", "metal", "doorLeftLining", "doorLeftSeal", "doorRightLining", "doorRightSeal"].filter((name) => model.parts[name]), materials = {};
     const meshes = names.map((name) => {
       const mesh = modelMesh(B, scene, `${name}-${cls.name}`, model.parts[name], cls, model);
       const material = new B.StandardMaterial(`${name}-${cls.name}`, scene);
@@ -1703,16 +1736,26 @@
       // The windows light the cabin. The emissive color stands in for that
       // light, because the sun does not light the cabin.
       material.emissiveColor = color(B, model.parts[name].color.map((value) => value * 0.8));
-      material.specularColor = new B.Color3(0.1, 0.1, 0.1);
+      const gloss = name === "metal" ? 0.65 : name === "seat" ? 0.025 : 0.1;
+      material.specularColor = new B.Color3(gloss, gloss, gloss);
+      material.specularPower = name === "metal" ? 72 : 24;
       mesh.material = material;
       materials[name] = material;
       return mesh;
     });
-    const mesh = meshes.length > 1 ? B.Mesh.MergeMeshes(meshes, true, true, undefined, false, true) : meshes[0];
+    const fixed = meshes.filter((_, i) => !names[i].startsWith("doorRight"));
+    const leaves = meshes.filter((_, i) => names[i].startsWith("doorRight"));
+    const mesh = fixed.length > 1 ? B.Mesh.MergeMeshes(fixed, true, true, undefined, false, true) : fixed[0];
+    const door = leaves.length ? B.Mesh.MergeMeshes(leaves, true, true, undefined, false, true) : null;
+    if (door) {
+      door.name = `inside-boarding-door-${cls.name}`;
+      door.parent = mesh;
+      door.isPickable = false;
+    }
     mesh.name = `cabin-${cls.name}`;
     mesh.isPickable = false;
     mesh.setEnabled(false);
-    return { mesh, materials };
+    return { mesh, materials, door };
   }
 
   // createCabinScreens makes a mesh with a canvas texture for each screen of
@@ -1870,16 +1913,28 @@
     slabMaterial.diffuseColor = new B.Color3(0.6, 0.62, 0.66);
     slabMaterial.specularColor = new B.Color3(0.1, 0.1, 0.1);
     const slabs = stationSlabs(topology.stations);
-    for (const slab of slabs) {
-      const mesh = B.MeshBuilder.CreateBox(`station-${slab.id}`, { width: slab.width, depth: slab.depth, height: 0.4 }, scene);
-      mesh.position.set(slab.x, slab.height - BEAM_DEPTH - 0.25, slab.z);
-      setConcreteUVs(B, mesh);
-      mesh.material = slabMaterial;
-      mesh.isPickable = false;
-      mesh.freezeWorldMatrix();
-      meshes.push(mesh); receivers.push(mesh);
+    const platforms = look.platforms ? root.PodsimRidePlatforms.build(B, scene, topology.stations, slabMaterial, boxUVs) : null;
+    if (platforms) {
+      slabMaterial.diffuseColor = new B.Color3(1, 1, 1);
+      meshes.push(...platforms.meshes);
+      receivers.push(...platforms.receivers);
+    } else {
+      for (const slab of slabs) {
+        const mesh = B.MeshBuilder.CreateBox(`station-${slab.id}`, { width: slab.width, depth: slab.depth, height: 0.4 }, scene);
+        mesh.position.set(slab.x, slab.height - BEAM_DEPTH - 0.25, slab.z);
+        setConcreteUVs(B, mesh);
+        mesh.material = slabMaterial;
+        mesh.isPickable = false;
+        mesh.freezeWorldMatrix();
+        meshes.push(mesh); receivers.push(mesh);
+      }
     }
 
+    if (look.corridor) {
+      const corridor = root.PodsimRideCorridor.build(B, scene, { geo: topology.geo, slabs, lanes, nodes, pieces: plan.pieces, hubs },
+        { validGeo: root.PodsimTiles.validGeo, geoToWorld, laneSamples });
+      if (corridor) meshes.push(corridor);
+    }
     const bounds = sceneBounds(topology.nodes);
     const size = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) + 2 * FOG_END;
     const ground = B.MeshBuilder.CreateGround("ground", { width: size, height: size }, scene);
@@ -1913,15 +1968,16 @@
       lights.wrapU = lights.wrapV = B.Texture.CLAMP_ADDRESSMODE;
     }
     const pods = topology.classes.map((cls, index) => {
-      const { mesh, shellMaterial } = buildPodMesh(B, scene, cls, CLASS_COLORS[index % CLASS_COLORS.length], model, skyCube, lights);
+      const { mesh, shellMaterial, door } = buildPodMesh(B, scene, cls, CLASS_COLORS[index % CLASS_COLORS.length], model, skyCube, lights);
       meshes.push(mesh); casters.push(mesh);
+      if (door) { meshes.push(door); casters.push(door); }
       const cabin = model ? buildModelCabin(B, scene, cls, model) : null;
       if (cabin) {
         meshes.push(cabin.mesh);
         textured.shell.push(shellMaterial);
-        for (const [name, material] of Object.entries(cabin.materials)) textured[name].push(material);
+        for (const [name, material] of Object.entries(cabin.materials)) textured[name]?.push(material);
       }
-      return { mesh, cabin: cabin ? cabin.mesh : null, length: cls.lengthMeters, matrices: new Float32Array(0), count: 0 };
+      return { mesh, door, cabin: cabin?.mesh, insideDoor: cabin?.door, length: cls.lengthMeters, matrices: new Float32Array(0), doorMatrices: null, count: 0 };
     });
     const screens = model && Object.keys(model.screens).length > 0 ? createCabinScreens(B, scene, model) : null;
     if (screens) meshes.push(...screens.meshes);
@@ -1934,7 +1990,7 @@
       attachTexture(B, scene, "textures/fabric.png", textured.seat),
       ...[skyCube, lights].filter(Boolean),
     ];
-    return { meshes, casters, receivers, pods, slabs, screens, textures };
+    return { meshes, casters, receivers, pods, slabs, screens, textures, bays: platforms?.bays || [], platformViews: platforms?.platformViews };
   }
 
   // setConcreteUVs gives mesh texture coordinates in meters for the
@@ -2107,7 +2163,12 @@
         data.applyToMesh(mesh);
         const material = new B.StandardMaterial(`tile-${key}`, scene);
         const url = tiles.URL_TEMPLATE.replace("{z}", tile.z).replace("{x}", tile.x).replace("{y}", tile.y);
-        material.diffuseTexture = new B.Texture(url, scene, false, true);
+        // A missing map tile leaves the ground or a coarser tile visible.
+        mesh.setEnabled(false);
+        let failed = false;
+        material.diffuseTexture = new B.Texture(url, scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE,
+          () => { if (!failed && !mesh.isDisposed()) mesh.setEnabled(true); },
+          () => { failed = true; if (!mesh.isDisposed()) mesh.setEnabled(false); });
         material.diffuseTexture.wrapU = material.diffuseTexture.wrapV = B.Texture.CLAMP_ADDRESSMODE;
         material.diffuseTexture.anisotropicFilteringLevel = TILE_ANISOTROPY;
         if (look.tint) material.diffuseColor = color(B, TILE_TINT);
@@ -2349,6 +2410,9 @@
       pipeline.imageProcessing.colorCurves = curves;
     }
     const signs = createSigns(B, scene, look.signs);
+    const updateBoards = root.PodsimRideService.createBoards(B, scene);
+    let bayIndex = new Map(), openPods = new Set(), lastService = -Infinity;
+    const doorPositions = new Map();
     const credit = document.getElementById("credit");
     let tileLayer = null, lastTiles = 0;
     const instrumentation = new B.SceneInstrumentation(scene);
@@ -2475,16 +2539,20 @@
       }
       const station = trip && trip.camera === "platform" ? trip.station : (trip && trip.camera === "" ? (platform && platform.id) : null);
       const nextPlatform = station && stationBerths.has(station) ? station : null;
+      const berth = nextPlatform && world?.platformViews?.has(passenger.berthID) ? passenger.berthID : null;
+      const platformChanged = (platform && platform.id) !== nextPlatform || (platform && platform.berth) !== berth;
       const nextPod = trip && trip.podID ? trip.podID : requested;
       // A fade takes longer than one HUD update, so the next change waits.
-      if (!fader.busy() && ((platform && platform.id) !== nextPlatform || nextPod !== requested)) {
+      if (!fader.busy() && (platformChanged || nextPod !== requested)) {
         const change = () => {
-          platform = nextPlatform ? { id: nextPlatform, ...platformView(stationBerths.get(nextPlatform).berths, stationBerths.get(nextPlatform).height) } : null;
+          const stop = stationBerths.get(nextPlatform);
+          const view = stop && (world.platformViews?.get(berth) || platformView(stop.berths, stop.height));
+          platform = view ? { id: nextPlatform, berth, ...view } : null;
           if (nextPod !== requested) selectPod(nextPod);
           showCabin();
         };
         // A move of the camera fades. A new pod for the platform view does not.
-        if ((platform && platform.id) !== nextPlatform || !platform) fader.fadeTo(change); else change();
+        if (platformChanged || !platform) fader.fadeTo(change); else change();
       }
       tripButton.textContent = trip ? (trip.active ? "Leave trip" : "Close trip") : "Trip…";
       picker.disabled = autoBox.disabled = Boolean(trip);
@@ -2516,8 +2584,13 @@
       }
       if (tileLayer) tileLayer.dispose();
       world = buildWorld(B, scene, topology, podModel, look, sky, toSun);
+      bayIndex = new Map((world.bays || []).map((bay) => [bay.berthID, bay]));
+      openPods.clear();
+      doorPositions.clear();
+      updateBoards([]);
+      lastService = -Infinity;
       // The sun does not light a cabin, because no roof shadows the floor.
-      sun.excludedMeshes = world.pods.flatMap((pod) => (pod.cabin ? [pod.cabin] : []));
+      sun.excludedMeshes = world.pods.flatMap((pod) => [pod.cabin, pod.insideDoor].filter(Boolean));
       shadows.getShadowMap().renderList = world.casters;
       for (const mesh of world.receivers) mesh.receiveShadows = true;
       tileLayer = createTileLayer(B, scene, topology, credit, look);
@@ -2537,6 +2610,12 @@
       return true;
     }
 
+    function updateBayService() {
+      const rows = connected ? JSON.parse(ride.bays() || "[]") : [];
+      openPods = new Set(rows.filter((row) => row.doorsOpen).map((row) => row.pod));
+      updateBoards(root.PodsimRideService.nearbyBoards(rows, bayIndex, stationNames, camera.position.x, camera.position.z));
+    }
+
     function updatePods(count, seconds) {
       smoothPodYaws(podYaws, ids, poses, count, seconds, POD_YAW_SECONDS);
       // The seat camera is inside the ridden pod, so the seat view does not
@@ -2553,22 +2632,33 @@
         if (pod.matrices.length < counts[index] * 16) {
           pod.matrices = new Float32Array(Math.max(16, counts[index] * 32));
           pod.mesh.thinInstanceSetBuffer("matrix", pod.matrices, 16, false);
+          if (pod.door) {
+            pod.doorMatrices = new Float32Array(pod.matrices.length);
+            pod.door.thinInstanceSetBuffer("matrix", pod.doorMatrices, 16, false);
+          }
         }
         pod.count = 0;
       });
       let ridden = -1;
       for (let i = 0; i < count; i++) {
-        if (ids[i] === requested) ridden = i;
-        if (ids[i] === hidden) continue;
-        const at = i * POSE_FIELDS, pod = world.pods[poses[at + 4] | 0];
+        const id = ids[i], at = i * POSE_FIELDS, pod = world.pods[poses[at + 4] | 0];
+        if (id === requested) ridden = i;
+        const opened = doorFraction(doorPositions.get(id) || 0, openPods.has(id), poses[at + 3], seconds);
+        if (opened) doorPositions.set(id, opened);
+        else doorPositions.delete(id);
+        if (id === hidden) continue;
         const [x, z] = toScene(poses[at], poses[at + 1]);
         writePodMatrix(pod.matrices, pod.count * 16, x, poses[at + 5], z, podYaws.get(ids[i]).angle);
+        if (pod.door) writeDoorMatrix(pod.doorMatrices, pod.matrices, pod.count * 16, opened);
         pod.count++;
       }
       for (const pod of world.pods) {
-        pod.mesh.thinInstanceCount = pod.count;
-        if (pod.count > 0) pod.mesh.thinInstanceBufferUpdated("matrix");
-        pod.mesh.setEnabled(pod.count > 0);
+        for (const mesh of [pod.mesh, pod.door]) {
+          if (!mesh) continue;
+          mesh.thinInstanceCount = pod.count;
+          if (pod.count > 0) mesh.thinInstanceBufferUpdated("matrix");
+          mesh.setEnabled(pod.count > 0);
+        }
       }
       return ridden;
     }
@@ -2612,6 +2702,10 @@
         const [x, z] = toScene(poses[at], poses[at + 1]);
         pod.cabin.position.set(x, poses[at + 5] + POD_HEIGHT / 2, z);
         pod.cabin.rotation.y = yaw;
+        if (pod.insideDoor) {
+          const [dx, dz] = root.RideDoors.offset("right", doorPositions.get(requested) || 0);
+          pod.insideDoor.position.set(dx, 0, dz);
+        }
         if (mode === "cabin") world.screens.place(pod.cabin, pod.length / podModel.length);
         camera.position.fromArray(seatEye(x, poses[at + 5], z, yaw, podModel.eye, pod.length / podModel.length, podModel.length));
         return;
@@ -2709,8 +2803,15 @@
         // ids has the order of the poses. The pod list has the order of the
         // latest state, which can be newer.
         ids = JSON.parse(ride.ids() || "null") || [];
-        for (const id of podYaws.keys()) if (!ids.includes(id)) podYaws.delete(id);
+        for (const id of podYaws.keys()) if (!ids.includes(id)) {
+          podYaws.delete(id);
+          doorPositions.delete(id);
+        }
         refreshPods();
+      }
+      if (now - lastService >= HUD_INTERVAL_MS) {
+        lastService = now;
+        updateBayService();
       }
       const ridden = updatePods(info.count, seconds);
       setMode(hudMode(chase, Boolean(platform), Boolean(world.screens), ridden >= 0));
@@ -2756,14 +2857,14 @@
     });
 
     root.setInterval(() => {
-      const draws = instrumentation.drawCallsCounter.lastSecAverage;
+      const draws = instrumentation.drawCallsCounter.current;
       diagnostics.textContent = `${engine.getFps().toFixed(0)} fps · bridge ${bridgeTime.toFixed(2)} ms · ${draws.toFixed(0)} draws · ${ids.length} pods · ${connected ? "connected" : `disconnected ${connectionError}`}`;
     }, 500);
     root.setInterval(showHUD, HUD_INTERVAL_MS);
     root.addEventListener("resize", () => engine.resize());
   }
 
-  const api = { POSE_FIELDS, lookOptions, lightLook, segmentIndex, segmentsNear, segmentsCross, convexHull, findHubs, deckGeometry, levelHeight, laneProfile, filletPlan, pieceProfile, uniqueLanes, miniMapArrow, snapShadowCenter, shadowFocus, stopPoints, shortLabel, placeLabels, skyLook, skyColor, cubeDirection, skyCubeFaces, podLightTexels, platformView, tripView, nearestStop, autoHop, createFader, createAutoMode, BEAM_TOP, GROUND_LAYERS, groundLayerOrder, toScene, worldToGeo, geoToWorld, groundTiles, tileQuad, nearestSlabs, yawOf, wrapAngle, newTurn, dampAngle, laneSamples, beamGeometry, guidewayProfiles, railGeometry, pillarPoints, stationSlabs, sceneBounds, writePodMatrix, parsePodModel, STRETCH_CUT, stretchZ, stretchPart, seatEye, choosePod, podLabel, springBack, seatFov, chaseEye, smoothPodYaws, formatSpeed, formatDistance, formatDuration, hudView, boxUVs, screenQuad, fitText, stopLadder, ladderItems, gaugeView, hudMode, waitText, drawText, drawGauge, drawLadder, drawSpeedScreen, drawRouteScreen, drawBanner, drawStationSign, attachTexture, createMiniMap, createSigns, start };
+  const api = { POSE_FIELDS, lookOptions, lightLook, segmentIndex, segmentsNear, segmentsCross, convexHull, findHubs, deckGeometry, levelHeight, laneProfile, filletPlan, pieceProfile, uniqueLanes, miniMapArrow, snapShadowCenter, shadowFocus, stopPoints, shortLabel, placeLabels, skyLook, skyColor, cubeDirection, skyCubeFaces, podLightTexels, platformView, tripView, nearestStop, autoHop, createFader, createAutoMode, BEAM_TOP, GROUND_LAYERS, groundLayerOrder, toScene, worldToGeo, geoToWorld, groundTiles, tileQuad, nearestSlabs, yawOf, wrapAngle, newTurn, dampAngle, laneSamples, beamGeometry, guidewayProfiles, railGeometry, pillarPoints, stationSlabs, sceneBounds, writePodMatrix, doorFraction, writeDoorMatrix, parsePodModel, STRETCH_CUT, stretchZ, stretchPart, seatEye, choosePod, podLabel, springBack, seatFov, chaseEye, smoothPodYaws, formatSpeed, formatDistance, formatDuration, hudView, boxUVs, screenQuad, fitText, stopLadder, ladderItems, gaugeView, hudMode, waitText, drawText, drawGauge, drawLadder, drawSpeedScreen, drawRouteScreen, drawBanner, drawStationSign, attachTexture, createMiniMap, createSigns, start };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.PodsimRide = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

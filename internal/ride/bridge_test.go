@@ -179,8 +179,12 @@ func TestNewTopology(t *testing.T) {
 	if len(topology.Lanes) != 4 || topology.Lanes[2].Control == nil || topology.Lanes[2].StationID != "s" {
 		t.Fatalf("lanes = %+v", topology.Lanes)
 	}
-	if len(topology.Stations) != 1 || len(topology.Stations[0].Berths) != 1 || topology.Stations[0].Berths[0] != (sim.Point{X: 100, Y: 100}) {
+	if len(topology.Stations) != 1 || len(topology.Stations[0].Berths) != 1 || topology.Stations[0].Berths[0].Point != (sim.Point{X: 100, Y: 100}) {
 		t.Fatalf("stations = %+v", topology.Stations)
+	}
+	berth := topology.Stations[0].Berths[0]
+	if berth.ID != "s1" || !near(berth.Heading, math.Pi/2) || berth.Height != topology.Stations[0].Height {
+		t.Fatalf("boarding island = %+v", berth)
 	}
 	wantLengths := []float64{4, 4, 6, 6}
 	for i, class := range topology.Classes {
@@ -216,5 +220,42 @@ func TestPods(t *testing.T) {
 	}
 	if got := pods[1]; got.Class != sim.CompactClass || got.Riders != 0 || got.From != "" {
 		t.Fatalf("second pod = %+v", got)
+	}
+}
+
+func TestBayServiceFollowsRenderedStop(t *testing.T) {
+	pod := sim.Pod{ID: "pod", BerthID: "s1", StationID: "s", Activity: sim.Boarding}
+	now := time.Unix(1000, 0)
+	var bridge Bridge
+	for i, tc := range []struct {
+		activity sim.Activity
+		wait     sim.WaitReason
+		lane     string
+		status   string
+		open     bool
+	}{
+		{sim.Boarding, sim.NoWait, "", "Boarding", true},
+		{sim.Boarding, sim.TrackOccupied, "", "Held: Pod ahead", false},
+		{sim.Unloading, sim.NoWait, "", "Alighting", true},
+		{sim.Continuing, sim.NoWait, "", "Departing", false},
+		{sim.Traveling, sim.TrackOccupied, "east", "", false},
+		{sim.Idle, sim.NoWait, "", "", false},
+	} {
+		pod.Activity, pod.WaitReason, pod.LaneID = tc.activity, tc.wait, tc.lane
+		state := pausedState(uint64(i+1), pod)
+		state.Simulation.Vehicles[0].Stops = []string{"bank"}
+		bridge.Observe(state, now)
+		bridge.Frame(now, nil)
+		rows := bridge.BayServices()
+		if tc.status == "" {
+			if len(rows) != 0 {
+				t.Fatalf("%s: unexpected service %+v", tc.activity, rows)
+			}
+			continue
+		}
+		want := BayService{Pod: "pod", Berth: "s1", Status: tc.status, DoorsOpen: tc.open, Destination: "bank"}
+		if len(rows) != 1 || rows[0] != want {
+			t.Fatalf("%s: got %+v, want %+v", tc.activity, rows, want)
+		}
 	}
 }

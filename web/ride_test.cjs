@@ -725,7 +725,7 @@ function windings(positions, normals, indices) {
 
 test("parsePodModel reads the parts and the eye of web/pod.glb", () => {
   const model = ride.parsePodModel(podModelBuffer());
-  assert.deepEqual(Object.keys(model.parts).sort(), ["cabin", "gear", "glass", "seat", "shell"]);
+  assert.deepEqual(Object.keys(model.parts).sort(), ["cabin", "gear", "glass", "seat", "shell", "trim", "metal", "floor", ...["Left","Right"].flatMap(side => ["Shell","Glass","Lining","Seal"].map(part => `door${side}${part}`))].sort());
   assert.deepEqual(Object.keys(model.screens), ["mapScreen", "speedScreen", "routeScreen", "banner"]);
   for (const [name, part] of Object.entries(model.parts)) {
     // MergeMeshes needs the same attributes in each part, so each part has
@@ -1031,7 +1031,11 @@ test("a longer class keeps the cabin front and stretches behind the rider seat",
         assert.ok(positions[i] - shift < z - 1e-6 || z > ride.STRETCH_CUT - 1e-6, `${name} vertex ${(i - 2) / 3} behind the cut does not stretch`);
       }
     }
-    assert.ok(behind > 0, `${name} has no vertex behind the cut`);
+    if (name.startsWith("door") || name === "trim" || name === "metal") {
+      assert.equal(behind, 0, `${name} must keep its shape at the front of the longer pod`);
+    } else {
+      assert.ok(behind > 0, `${name} has no vertex behind the cut`);
+    }
     const { along } = windings(positions, normals, part.indices);
     assert.equal(along, 0, `${name}: ${along} triangles wind as back faces when stretched`);
   }
@@ -1221,11 +1225,11 @@ test("the beams of the lanes meet the pieces of internal/ride", () => {
 });
 
 test("lookOptions turns each part of the polish off by name or all by polish=0", () => {
-  assert.deepEqual(ride.lookOptions(""), { tint: true, rail: true, taper: true, sky: true, gloss: true, lights: true, signs: true, fx: true, fov: true, time: "day" });
-  assert.deepEqual(ride.lookOptions("?pod=01&tint=0"), { tint: false, rail: true, taper: true, sky: true, gloss: true, lights: true, signs: true, fx: true, fov: true, time: "day" });
+  assert.deepEqual(ride.lookOptions(""), { tint: true, rail: true, taper: true, sky: true, gloss: true, lights: true, signs: true, fx: true, fov: true, platforms: true, corridor: true, time: "day" });
+  assert.deepEqual(ride.lookOptions("?pod=01&tint=0"), { tint: false, rail: true, taper: true, sky: true, gloss: true, lights: true, signs: true, fx: true, fov: true, platforms: true, corridor: true, time: "day" });
   // Only 0 turns a switch off.
-  assert.deepEqual(ride.lookOptions("?tint=1"), { tint: true, rail: true, taper: true, sky: true, gloss: true, lights: true, signs: true, fx: true, fov: true, time: "day" });
-  assert.deepEqual(ride.lookOptions("?polish=0&tint=1"), { tint: false, rail: false, taper: false, sky: false, gloss: false, lights: false, signs: false, fx: false, fov: false, time: "day" });
+  assert.deepEqual(ride.lookOptions("?tint=1"), { tint: true, rail: true, taper: true, sky: true, gloss: true, lights: true, signs: true, fx: true, fov: true, platforms: true, corridor: true, time: "day" });
+  assert.deepEqual(ride.lookOptions("?polish=0&tint=1"), { tint: false, rail: false, taper: false, sky: false, gloss: false, lights: false, signs: false, fx: false, fov: false, platforms: false, corridor: false, time: "day" });
 });
 
 test("railGeometry runs a strip along the middle of each beam top", () => {

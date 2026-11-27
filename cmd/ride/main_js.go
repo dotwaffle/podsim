@@ -28,6 +28,7 @@ func main() {
 	api.Set("frame", js.FuncOf(page.frame))
 	api.Set("pods", js.FuncOf(page.pods))
 	api.Set("ids", js.FuncOf(page.ids))
+	api.Set("bays", js.FuncOf(page.bays))
 	api.Set("hud", js.FuncOf(page.hud))
 	api.Set("setSpeed", js.FuncOf(page.setSpeed))
 	api.Set("nextPod", js.FuncOf(page.nextPod))
@@ -134,6 +135,15 @@ func (p *ridePage) hud(_ js.Value, args []js.Value) any {
 	}
 	connection := ride.HUDSession{Connected: p.connected, Error: p.client.ConnectionError(), Message: p.message}
 	data, err := json.Marshal(p.bridge.HUD(p.state, podID, connection))
+	if err != nil {
+		return nil
+	}
+	return string(data)
+}
+
+// bays returns service at occupied berths from the last rendered frame.
+func (p *ridePage) bays(js.Value, []js.Value) any {
+	data, err := json.Marshal(p.bridge.BayServices())
 	if err != nil {
 		return nil
 	}

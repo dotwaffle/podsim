@@ -45,6 +45,7 @@ type Passenger struct {
 	// Station is the station of the platform camera: the station where the
 	// party waits, or its destination after it arrives.
 	Station string `json:"station,omitempty"`
+	BerthID string `json:"berthID,omitempty"`
 	PodID   string `json:"podID,omitempty"`
 	Message string `json:"message,omitempty"`
 	// session is the session of the order. revision is the state revision of
@@ -93,7 +94,7 @@ func (p Passenger) Step(state session.State) Passenger {
 	simulation := state.Simulation
 	for _, request := range simulation.Pending {
 		if request.ID == p.OrderID {
-			return p.at(Waiting, cmp.Or(request.LegFrom, request.From), request.PodID)
+			return p.atPlatform(state, Waiting, cmp.Or(request.LegFrom, request.From), request.PodID)
 		}
 	}
 	// arrival is the destination and the pod of a completed record.
@@ -108,14 +109,14 @@ func (p Passenger) Step(state session.State) Passenger {
 				return p.at(Riding, "", vehicle.Pod.ID)
 			case !rider.Completed:
 				// A shared ride can assign the party before the pod comes.
-				return p.at(Waiting, cmp.Or(rider.LegFrom, rider.From), vehicle.Pod.ID)
+				return p.atPlatform(state, Waiting, cmp.Or(rider.LegFrom, rider.From), vehicle.Pod.ID)
 			default:
 				arrival.station, arrival.podID = rider.To, vehicle.Pod.ID
 			}
 		}
 	}
 	if arrival.station != "" {
-		return p.at(Arrived, arrival.station, arrival.podID)
+		return p.atPlatform(state, Arrived, arrival.station, arrival.podID)
 	}
 	if state.Revision < p.revision {
 		return p
@@ -123,8 +124,33 @@ func (p Passenger) Step(state session.State) Passenger {
 	return p.stop(orderGoneMessage)
 }
 
+// atPlatform selects the assigned pod's bay at the passenger's station.
+// The final phase keeps the arrival bay after the pod leaves.
+func (p Passenger) atPlatform(state session.State, phase PassengerPhase, station, podID string) Passenger {
+	p = p.at(phase, station, podID)
+	if podID == "" {
+		return p
+	}
+	stop, ok := state.Network.Station(station)
+	if !ok {
+		return p
+	}
+	for _, bay := range state.Simulation.Berths {
+		if bay.Occupant != podID && (phase != Waiting || bay.ReservedBy != podID) {
+			continue
+		}
+		for _, berth := range stop.Berths {
+			if berth.ID == bay.ID {
+				p.BerthID = bay.ID
+				return p
+			}
+		}
+	}
+	return p
+}
+
 func (p Passenger) at(phase PassengerPhase, station, podID string) Passenger {
-	p.Phase, p.PodID = phase, podID
+	p.Phase, p.PodID, p.BerthID = phase, podID, ""
 	if station != "" {
 		p.Station = station
 	}

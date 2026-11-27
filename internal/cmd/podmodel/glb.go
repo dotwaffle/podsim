@@ -34,6 +34,9 @@ var materials = map[string]materialSpec{
 	"gear":  {[3]float64{0.16, 0.17, 0.19}, 0.8},
 	"cabin": {[3]float64{0.22, 0.23, 0.25}, 0.7},
 	"seat":  {[3]float64{0.2, 0.27, 0.4}, 0.9},
+	"trim":  {[3]float64{0.10, 0.13, 0.16}, 0.85},
+	"metal": {[3]float64{0.68, 0.62, 0.49}, 0.28},
+	"floor": {[3]float64{0.24, 0.28, 0.30}, 0.92},
 }
 
 type gltfDocument struct {
@@ -176,7 +179,11 @@ func (w *glbWriter) indices(values []uint16) int {
 func encodeGLB(m model) ([]byte, error) {
 	w := glbWriter{doc: gltfDocument{Asset: gltfAsset{Version: "2.0", Generator: "podsim podmodel"}, Scenes: []gltfScene{{}}}}
 	for _, p := range m.parts {
-		spec, ok := materials[p.name]
+		finish := p.finish
+		if finish == "" {
+			finish = p.name
+		}
+		spec, ok := materials[finish]
 		if !ok {
 			return nil, fmt.Errorf("part %s has no material", p.name)
 		}

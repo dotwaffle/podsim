@@ -73,6 +73,7 @@ func signedPow(v, p float64) float64 { return math.Copysign(math.Pow(math.Abs(v)
 // part is one named mesh of the model with one material.
 type part struct {
 	name      string
+	finish    string
 	positions []vec3
 	normals   []vec3
 	uvs       [][2]float64
@@ -258,7 +259,7 @@ func ringPositions() (zs, noses []float64) {
 	half := modelLength/2 - noseLength
 	fractions := append(slices.Clone(noseRings), (pillarInset-pillarHalfWidth)/noseLength, (pillarInset+pillarHalfWidth)/noseLength)
 	slices.Sort(fractions)
-	middle := []float64{-pillarHalfWidth, pillarHalfWidth}
+	middle := []float64{-pillarHalfWidth, pillarHalfWidth, doorRear, doorRear + sealWidth, doorFront - sealWidth}
 	steps := int(math.Round(2 * half / 0.1))
 	for i := 0; i <= steps; i++ {
 		middle = append(middle, -half+2*half*float64(i)/float64(steps))
@@ -321,42 +322,39 @@ func buildModel() model {
 	}
 	tips := [2]vec3{{0, bodyCenter, -modelLength / 2}, {0, bodyCenter, modelLength / 2}}
 	normals := loftNormals(rings, tips)
-	shell := part{name: "shell", project: shellProjection}
-	glass := part{name: "glass"}
-	cabin := part{name: "cabin", project: boxProjection(cabinTile)}
+	body := newPanels("shell", "glass", "cabin")
+	left, right := newDoor("Left", 1), newDoor("Right", -1)
 	for i := 0; i+1 < len(rings); i++ {
 		for j := range sectionPoints {
 			k := (j + 1) % sectionPoints
 			quad := [4]vec3{rings[i][j], rings[i][k], rings[i+1][k], rings[i+1][j]}
 			quadNormals := [4]vec3{normals[i][j], normals[i][k], normals[i+1][k], normals[i+1][j]}
 			center := quad[0].add(quad[2]).scale(0.5)
-			target := &shell
-			if isGlass(center) {
-				target = &glass
-			}
-			// The section runs counterclockwise seen from the front, so
-			// the quad winds counterclockwise seen from outside.
-			target.addTriangle(quad[0], quad[1], quad[2], quadNormals[0], quadNormals[1], quadNormals[2])
-			target.addTriangle(quad[0], quad[2], quad[3], quadNormals[0], quadNormals[2], quadNormals[3])
-			if target == &shell {
-				addInside(&cabin, quad, quadNormals)
+			if inDoorway(center) {
+				door := &left
+				if center.X < 0 {
+					door = &right
+				}
+				door.addPanel(quad, quadNormals, center)
+			} else {
+				body.addPanel(quad, quadNormals, isGlass(center))
 			}
 		}
 	}
-	addTips(tipParts{shell: &shell, glass: &glass, cabin: &cabin}, rings, normals, tips)
+	addTips(tipParts{shell: &body.shell, glass: &body.glass, cabin: &body.lining}, rings, normals, tips)
 	// The gear goes into the body by less than cabinInset, so it closes the
 	// gap under the body but does not show in the cabin.
 	gear := part{name: "gear"}
 	addBox(&gear, vec3{-0.56, -modelHeight / 2, -0.35 * modelLength}, vec3{0.56, -modelHeight/2 + gearHeight + cabinInset/2, 0.35 * modelLength})
 	// The dashboard is below the belt line, in front of the seat. The
 	// screens stand on it.
-	addBox(&cabin, vec3{-0.5, -0.4, eye.Z + 0.35}, vec3{0.5, -0.05, eye.Z + 0.85})
-	for _, s := range cabinScreens {
-		if s.name != "banner" {
-			addScreenFrame(&cabin, s)
-		}
+	addBox(&body.lining, vec3{-0.5, -0.4, eye.Z + 0.35}, vec3{0.5, -0.05, eye.Z + 0.85})
+	parts := []part{body.shell, body.glass, gear, body.lining, buildSeats()}
+	parts = append(parts, cabinFittings()...)
+	for _, door := range []*doorLeaf{&left, &right} {
+		parts = append(parts, door.shell, door.glass, door.lining, door.seal)
 	}
-	return model{parts: []part{shell, glass, gear, cabin, buildSeats()}, eye: eye, screens: cabinScreens}
+	return model{parts: parts, eye: eye, screens: cabinScreens}
 }
 
 // buildSeats returns the seats: the seat of the rider at the front, under
@@ -366,7 +364,10 @@ func buildSeats() part {
 	seat := part{name: "seat", project: boxProjection(seatTile)}
 	for _, z := range []float64{0.42, -0.6} {
 		addBox(&seat, vec3{-0.35, -0.68, z - 0.4}, vec3{0.35, -0.48, z - 0.05})
-		addBox(&seat, vec3{-0.5, -0.48, z - 0.47}, vec3{0.5, -0.36, z})
+		// Two cushions leave a seam down the bench.
+		for _, x := range []float64{-0.248, 0.248} {
+			addCushion(&seat, x, z)
+		}
 		addBox(&seat, vec3{-0.5, -0.36, z - 0.57}, vec3{0.5, 0.12, z - 0.47})
 	}
 	return seat

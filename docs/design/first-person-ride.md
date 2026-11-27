@@ -70,14 +70,15 @@ The bridge copies data into typed arrays, so JavaScript does not get one object 
 
 | Function | Call rate | Returns |
 | --- | --- | --- |
-| `ride.topology()` | When `generation` changes | JSON: lanes with end points, control point, speed limit, the distances of the two nodes from the mainline, and the trims of the two ends, the pieces of the rounded joins, the levels, stations with berth positions, the largest party size of a new order, `geo`, and `map`. The module starts the client for the page origin when it loads. |
+| `ride.topology()` | When `generation` changes | JSON: lanes with end points, control point, speed limit, the distances of the two nodes from the mainline, and the trims of the two ends, the pieces of the rounded joins, the levels, stations with berth IDs, positions, heights, and parked headings, the largest party size of a new order, `geo`, and `map`. The module starts the client for the page origin when it loads. |
 | `ride.frame(out)` | Each animation frame | It fills a `Float64Array` with 6 numbers for each pod: x, y, heading, speed, class index, and the beam top under the pod. It returns the pod count, the generation, a pod list version, the connection state, and the connection error. |
 | `ride.ids()` | When the pod list version changes | The pod IDs in the order of `frame`. |
 | `ride.pods()` | When the pod list version changes, and when the user opens the pod list | The ID, class, activity, and first trip of each pod, in the order of the latest state. |
 | `ride.hud(podID)` | 4 times a second | JSON: class, activity, speed, lane speed limit, wait reason, `blockedBy`, riders aboard, next stop, route progress, session speed and pause, connection, and the outcome of the last command. |
+| `ride.bays()` | 4 times a second | The pod, berth, service status, door state, and next destination for each active station stop in the displayed frame. |
 | `ride.nextPod(podID)` | In auto mode, when the page moves to another pod | The pod that auto mode rides after `podID`, or an empty string. |
 | `ride.requestTrip(origin, destination, party, shared)` | On user action | It sends a `trip` order with on-demand service and starts the passenger flow. It returns the error text when the client cannot send the order, or when the page follows a trip already. |
-| `ride.passenger()` | 4 times a second | JSON: the phase of the passenger flow, the order ID, the origin, the destination, the station of the platform camera, the pod, and the stop message. |
+| `ride.passenger()` | 4 times a second | JSON: the phase of the passenger flow, the order ID, the origin, the destination, the station and assigned berth of the platform camera, the pod, and the stop message. |
 | `ride.endTrip()` | On user action, and 10 seconds after the arrival | Nothing. The page stops following the order, and the order stays in the session. |
 | `ride.setSpeed(speed)` | On user action | It sends a `speed` command for the session that the page shows, through the retry-safe command path of `remote.Client`. It returns the error text when the client cannot send the command. The HUD shows the reply. |
 
@@ -237,6 +238,7 @@ It needs no server change.
 2. Requested: the page sends `trip` and keeps the `orderID` from the acknowledgment.
 3. Waiting: the platform camera shows the origin station.
    The HUD shows the assigned `podID` of the pending order.
+   The camera shows the station until the assigned pod occupies or reserves a bay there, then moves to that bay.
    Pickup reassignment can change the `podID`, and the HUD follows the change.
 4. Riding: when the order is in the `riders` of a pod with `boardedTick`, the seat camera moves to that pod.
 5. Transfer: when the order waits at `legFrom`, the flow goes back to Waiting at that station.
@@ -327,7 +329,8 @@ The page derives each height from the network, and the model stores no elevation
 - A lane with a reverse twin on the same nodes, with the same control point, draws once.
 - A beam with its bottom less than 1 m above the ground has no pillars.
   Each other pillar reaches the bottom of its beam.
-- The platform slabs, the station signs, and the platform camera use the height of their station: the mean height of its berths.
+- The original station slab, station name sign, and overview camera use the mean berth height.
+  Each boarding island and its platform camera use the height of that berth.
 - The pods stay level on a ramp.
   At a grade of at most 5%, a pitch of less than 3 degrees does not show.
 - On LondonFull, 292 of the 312 stations are at the station level, against 301 with wide stations, and 136 pairs of twin lanes draw once.
@@ -551,15 +554,35 @@ The polish is a set of small parts, and each part has a URL switch, so the maint
 - The seat view only widens, because a narrower view cuts off the cabin screens.
   There is no head bob.
 
-These parts were judged and left out:
+The first polish pass left out these parts:
 
 - Bloom or a glow layer: in an earlier check, bloom spread the bright map tiles over the cabin pillars.
   The sky, the cabin, the screens, and the signs use emissive color in place of light, so a glow would light them too.
 - A light line on the beam edges: it fights at forks, as the list above says.
   The tapered sides face down, so the seat view does not see a line on them.
-- Platform edge lights and canopies: the platform slab is a box around the berths, aligned with the map axes and not with the berths.
-  Lights on its edges show the box, and a canopy can block the platform camera.
+- Lights and canopies along the edge of the original slab would outline its rectangular footprint and could block the platform camera.
 - A time of day from the session clock: the bridge sends no clock of the day.
+
+## Platforms, doors, and London scenery
+
+Each passenger berth has a boarding island on the door side, a tactile edge, a short canopy, and a bay number.
+The island and camera use the parked heading and height of that berth.
+A depot gets a service walk and cabinet.
+All bay numbers share one texture atlas.
+Use `platforms=0` to compare the original station slabs.
+
+A pod opens its right door while stopped for boarding or alighting.
+Nearby platform boards show the pod's current activity and next destination.
+The bridge samples service and poses from the same displayed frame.
+The passenger camera keeps the arrival bay while the party leaves the station.
+The cabin has window and door seals, grab rails, molded panels, and a textured floor.
+The generated pod model occupies 288,412 bytes.
+
+Between Waterloo and Bank, one static mesh draws the Thames, quays, bridges, station frontage, and approximate London buildings.
+The scene uses the project's geographic reference and checks both station locations before it adds the mesh.
+Buildings that would obstruct an edited track or berth are omitted.
+Use `corridor=0` to compare the route without scenery.
+A map tile becomes visible when its image loads, so an unavailable tile leaves the coarser map or ground visible.
 
 ## Later items
 

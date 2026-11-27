@@ -105,3 +105,31 @@ func TestPassengerStepKeepsLastPhases(t *testing.T) {
 		t.Fatalf("Step before the reply = %+v", got)
 	}
 }
+
+func TestPassengerUsesAssignedBay(t *testing.T) {
+	state := pausedState(1)
+	state.Network.Stations = []sim.Station{
+		{ID: "s", Berths: []sim.Berth{{ID: "s1"}, {ID: "s2"}}},
+		{ID: "t", Berths: []sim.Berth{{ID: "t1"}, {ID: "t2"}}},
+	}
+	state.Simulation.Berths = []sim.BerthState{
+		{ID: "t1", Occupant: "pickup"},
+		{ID: "s1", Occupant: "another"},
+		{ID: "s2", ReservedBy: "pickup"},
+	}
+	request := sim.Request{ID: 7, From: "s", To: "t", PodID: "pickup"}
+	state.Simulation.Pending = []sim.Request{request}
+	p := Request(state, "s", "t").Reply(session.Reply{OrderID: 7}, nil).Step(state)
+	if p.BerthID != "s2" {
+		t.Fatalf("waiting bay = %q, want s2", p.BerthID)
+	}
+	state.Simulation.Pending = nil
+	request.Completed = true
+	state.Simulation.Vehicles = []sim.Vehicle{{Pod: sim.Pod{ID: "pickup"}, Riders: []sim.Request{request}}}
+	state.Simulation.Berths = []sim.BerthState{{ID: "t1", ReservedBy: "pickup"}, {ID: "t2", Occupant: "pickup"}}
+	p = p.Step(state)
+	state.Simulation.Berths = nil
+	if p.Phase != Arrived || p.Step(state).BerthID != "t2" {
+		t.Fatalf("arrived passenger = %+v, want bay t2", p)
+	}
+}

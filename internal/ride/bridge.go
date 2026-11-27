@@ -33,9 +33,11 @@ var Classes = []sim.VehicleClass{sim.LegacyClass, sim.CompactClass, sim.GroupCla
 // Bridge keeps the motion buffer and the previous pose of each pod. Use it
 // on one goroutine.
 type Bridge struct {
-	motion   remote.Motion
-	revision revisionKey
-	lanes    laneTable
+	// frameVehicles supplies the bay displays at the time of the rendered poses.
+	frameVehicles []sim.Vehicle
+	motion        remote.Motion
+	revision      revisionKey
+	lanes         laneTable
 	// pieces holds the round joins of the lanes. See addFillets.
 	pieces map[pieceKey]piece
 	// berths holds the direction of a pod at each berth.
@@ -130,6 +132,7 @@ func (b *Bridge) Observe(state session.State, at time.Time) {
 // numbers for each pod, and returns out with the new length.
 func (b *Bridge) Frame(at time.Time, out []float64) ([]float64, FrameInfo) {
 	snapshot := b.motion.Sample(at)
+	b.frameVehicles = snapshot.Vehicles
 	out = out[:0]
 	previous := b.headings
 	if b.spare == nil {
@@ -430,12 +433,20 @@ type TopologyPiece struct {
 
 // TopologyStation is one station with the positions of its berths.
 type TopologyStation struct {
-	ID          string      `json:"id"`
-	Name        string      `json:"name"`
-	ParkingOnly bool        `json:"parkingOnly"`
-	Berths      []sim.Point `json:"berths"`
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	ParkingOnly bool            `json:"parkingOnly"`
+	Berths      []TopologyBerth `json:"berths"`
 	// Height is the mean beam top at the berths.
 	Height float64 `json:"height"`
+}
+
+// TopologyBerth locates a boarding island and sets its direction and beam height.
+type TopologyBerth struct {
+	sim.Point
+	ID      string  `json:"id"`
+	Heading float64 `json:"heading"`
+	Height  float64 `json:"height"`
 }
 
 // TopologyClass gives the body length of a class index.
@@ -474,10 +485,11 @@ func NewTopology(state session.State) Topology {
 	for _, p := range pieces {
 		topology.Pieces = append(topology.Pieces, TopologyPiece{In: indexes[p.key.in], Out: indexes[p.key.out], Control: [2]float64{millimeters(p.control.X), millimeters(p.control.Y)}})
 	}
+	headings := lanes.berthHeadings(network)
 	for _, station := range network.Stations {
-		berths := make([]sim.Point, 0, len(station.Berths))
+		berths := make([]TopologyBerth, 0, len(station.Berths))
 		for _, berth := range station.Berths {
-			berths = append(berths, nodes[berth.Node])
+			berths = append(berths, TopologyBerth{Point: nodes[berth.Node], ID: berth.ID, Heading: headings[berth.ID], Height: levels.height(distanceOf(distances, berth.Node))})
 		}
 		topology.Stations = append(topology.Stations, TopologyStation{ID: station.ID, Name: station.Name, ParkingOnly: station.ParkingOnly, Berths: berths, Height: stationHeight(station, distances)})
 	}
