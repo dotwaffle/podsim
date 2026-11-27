@@ -27,9 +27,11 @@ This page names a variant `london-full:<variant>`, for example `london-full:shar
 
 ## Additional Express stops
 
-London Bridge and Canary Wharf are the next pair to qualify.
-Use `-express wharf` to try them now.
-The wharf release soak failed on the Bank to Waterloo arrival queue on link 100.
+Use `-express wharf` to add London Bridge to Canary Wharf service in both directions.
+The earlier Wharf layout missed the incident deadline on the Bank-to-Waterloo approach.
+The adopted layout adds 60 m at Waterloo and passed the two six-hour release seeds.
+The maintainer accepted its server cost.
+The [desktop Chrome review](studies/station-admission.md#server-cost-of-the-adopted-wharf-layout) is pending.
 The `hubs` variant also connects Waterloo to London Bridge and Canary Wharf.
 It carried about four times as many hub passengers as the same network without Express, but missed its per-line wait target in all three seeds.
 The [wharf and hubs study](studies/wharf-hubs-batch.md) identifies the Waterloo arrival as the next constraint.
