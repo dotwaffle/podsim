@@ -51,6 +51,7 @@ Record `i9.32` spent 557 s stopped on link 100 while free of faults.
 Record `i9.37` spent 686 s stopped on link 096 under the same condition.
 The blocking chains ended at Bank berth one for 244 s and 307 s respectively, and also on its approach and exit lanes.
 These samples locate the queue upstream of Bank on two separate feeders.
+A [40 m longer approach at Bank](station-admission.md#bank-and-monument-under-incidents) passed the same branch and all three two-way traffic trials on an experimental project.
 
 ### Six-hour release soak
 

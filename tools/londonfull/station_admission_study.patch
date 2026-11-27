@@ -1,0 +1,497 @@
+--- a/cmd/compare/run.go
++++ b/cmd/compare/run.go
+@@ -12,6 +12,8 @@
+ 	"github.com/dotwaffle/podsim/internal/rail"
+ 	"github.com/dotwaffle/podsim/internal/sim"
+ )
++
++var studyEveryTick = os.Getenv("STUDY_EVERY_TICK") == "1"
+ 
+ func compare(opts options, scenario scenario) ([]result, error) {
+ 	var energy *energyModel
+@@ -431,7 +433,17 @@
+ 		return false, err
+ 	}
+ 	advancedTick := arm.simulation.Tick()
+-	if advancedTick%(5*sim.TicksPerSecond) == 0 {
++	if studyEveryTick {
++		if err := arm.simulation.LateralBodyCheckForTest(); err != nil {
++			return false, fmt.Errorf("tick %d: %w", advancedTick, err)
++		}
++		if advancedTick%sim.TicksPerSecond == 0 {
++			if err := arm.studyRestoreArrival(); err != nil {
++				return false, err
++			}
++		}
++	}
++	if studyEveryTick || advancedTick%(5*sim.TicksPerSecond) == 0 {
+ 		if failure := screenCheck(arm.simulation); failure != "" {
+ 			return false, fmt.Errorf("tick %d: %s", advancedTick, failure)
+ 		}
+--- /dev/null
++++ b/cmd/compare/station_admission_restore_study.go
+@@ -0,0 +1,58 @@
++package main
++
++import (
++	"fmt"
++	"os"
++	"strings"
++
++	"github.com/dotwaffle/podsim/internal/sim"
++)
++
++// Check the first linked follower on an Oxford approach under the arrival rule.
++func (arm *armRun) studyRestoreArrival() error {
++	if !strings.HasPrefix(os.Getenv("STUDY_ADMISSION"), "arrival-") || arm.study["restore_tick"] != 0 || arm.study["linked_approach_seconds"] == 0 {
++		return nil
++	}
++	c := arm.input.scenario.source
++	state := arm.simulation.ExportState()
++	for _, p := range state.Pods {
++		if p.Platoon == nil || p.DestinationStation != arm.input.scenario.focus || !strings.HasPrefix(p.LaneID, p.DestinationStation+"-road-in-") {
++			continue
++		}
++		cold, receipt, err := sim.RestoreState(sim.RestoreStateInput{OrderContract: c.OrderContract, Network: c.Network, Fleet: c.Fleet, ExpressServices: c.ExpressServices, State: state})
++		if err != nil {
++			return err
++		}
++		if receipt.Tier != sim.RestorePhysical || len(receipt.Demoted)+len(receipt.AtRest)+len(receipt.Requeued)+len(receipt.Interrupted)+len(receipt.Dropped) != 0 || receipt.EarlierRestore || receipt.Unaccounted != 0 {
++			return fmt.Errorf("arrival restore: %+v", receipt)
++		}
++		if err := cold.SetPlatoonLimit(arm.simulation.PlatoonLimit()); err != nil {
++			return err
++		}
++		if err := cold.SetPlatooning(sim.PlatooningVirtual); err != nil {
++			return err
++		}
++		retained := false
++		for _, after := range cold.ExportState().Pods {
++			if after.ID == p.ID && after.Platoon != nil && after.Platoon.Leader == p.Platoon.Leader {
++				retained = true
++				break
++			}
++		}
++		if !retained {
++			return fmt.Errorf("arrival restore lost follower %s of %s", p.ID, p.Platoon.Leader)
++		}
++		for range 10 * sim.TicksPerSecond {
++			cold.Step()
++			if err := cold.LateralBodyCheckForTest(); err != nil {
++				return err
++			}
++			if failure := screenCheck(cold); failure != "" {
++				return fmt.Errorf("restored tick %d: %s", cold.Tick(), failure)
++			}
++		}
++		arm.study["restore_tick"] = int(state.Tick)
++		return nil
++	}
++	return nil
++}
+--- a/internal/session/incident_soak_express_test.go
++++ b/internal/session/incident_soak_express_test.go
+@@ -1,7 +1,9 @@
+ package session
+ 
+ import (
++	jsonv2 "encoding/json/v2"
+ 	"math/rand/v2"
++	"os"
+ 	"slices"
+ 	"strings"
+ 	"sync"
+@@ -53,7 +55,20 @@
+ var soakPairedExpress = sync.OnceValues(scenarios.LondonFullPaired.Generate)
+ 
+ // soakWharfExpress is soakSharedExpress for the wharf preset.
+-var soakWharfExpress = sync.OnceValues(scenarios.LondonFullWharf.Generate)
++var soakWharfExpress = sync.OnceValues(func() (project.Config, error) {
++	if file := os.Getenv("STUDY_WHARF_PROJECT"); file != "" {
++		var c project.Config
++		data, err := os.ReadFile(file)
++		if err != nil {
++			return c, err
++		}
++		if err := jsonv2.Unmarshal(data, &c); err != nil {
++			return c, err
++		}
++		return c, project.Validate(c)
++	}
++	return scenarios.LondonFullWharf.Generate()
++})
+ 
+ // soakLondonExpressArms lists the arms of the London Express row of the
+ // qualification proposal, with the low-demand group. LondonFull sets the
+--- a/internal/session/incident_soak_test.go
++++ b/internal/session/incident_soak_test.go
+@@ -86,6 +86,9 @@
+ 		generate := soakSharedExpress
+ 		if name == soakLondonPairedPreset {
+ 			generate = soakPairedExpress
++			if os.Getenv("STUDY_LOCAL_PROJECT") != "" {
++				generate = studyLocalProject
++			}
+ 		}
+ 		shared, err := generate()
+ 		if err != nil {
+@@ -948,6 +951,27 @@
+ 			}
+ 		}
+ 		blocked := path.blocked()
++		if records := os.Getenv("STUDY_EMERGENCY_RECORDS"); records != "" && strings.Contains(","+records+",", ","+view.ID+",") && tick > record.last {
++			head := reading.pods[view.PodID]
++			tail := head
++			visited := map[string]bool{tail.ID: true}
++			for {
++				next, ok := reading.pods[tail.BlockedBy]
++				if !ok || visited[next.ID] {
++					break
++				}
++				tail = next
++				visited[next.ID] = true
++			}
++			dest := ""
++			for _, v := range state.Vehicles {
++				if v.Pod.ID == view.PodID && len(v.Route) > 0 {
++					dest = v.Route[len(v.Route)-1].To
++					break
++				}
++			}
++			d.t.Logf("study-record\t%s\t%d\t%d\t%t\t%s\t%s\t%s\t%.2f\t%s\t%s\t%s\t%s", view.ID, tick, tick-record.last, blocked, head.LaneID, dest, head.WaitReason, head.Speed, head.BlockedBy, tail.ID, tail.LaneID, tail.BerthID)
++		}
+ 		if blocked {
+ 			record.end = end
+ 		}
+--- /dev/null
++++ b/internal/session/station_admission_project_test.go
+@@ -0,0 +1,20 @@
++package session
++
++import (
++	jsonv2 "encoding/json/v2"
++	"github.com/dotwaffle/podsim/internal/project"
++	"os"
++	"sync"
++)
++
++var studyLocalProject = sync.OnceValues(func() (project.Config, error) {
++	var p project.Config
++	b, err := os.ReadFile(os.Getenv("STUDY_LOCAL_PROJECT"))
++	if err != nil {
++		return p, err
++	}
++	if err := jsonv2.Unmarshal(b, &p); err != nil {
++		return p, err
++	}
++	return p, project.Validate(p)
++})
+--- a/internal/sim/claim_surrender.go
++++ b/internal/sim/claim_surrender.go
+@@ -1,6 +1,9 @@
+ package sim
+ 
+-import "math"
++import (
++	"math"
++	"strings"
++)
+ 
+ // incidentOutstanding reports whether an incident is outstanding (section
+ // 9.5 of the incident suspension contract, and section 9.4 of the incident
+@@ -116,7 +119,14 @@
+ 		return 0, false
+ 	}
+ 	speed := math.Max(v.Pod.Speed, v.blocks.currentLane(v.blockIndex).SpeedLimit)
+-	horizon := motionEnvelopeFor(v.Pod.Class).reservationHorizon(speed)
++	env := motionEnvelopeFor(v.Pod.Class)
++	if studyMode == "rolling" && v.destinationStation == studyFocus && v.Pod.Activity == Traveling {
++		lane := v.blocks.lane(next)
++		if lane.StationID == studyFocus || strings.HasPrefix(lane.ID, studyFocus+"-road-in-") {
++			speed = math.Min(speed, v.Pod.Speed+env.acceleration*2)
++		}
++	}
++	horizon := env.reservationHorizon(speed)
+ 	if v.reservedThrough >= 0 && v.blocks.end(v.reservedThrough)-v.distance >= horizon {
+ 		return 0, false
+ 	}
+--- a/internal/sim/platoon.go
++++ b/internal/sim/platoon.go
+@@ -5,6 +5,7 @@
+ 	"fmt"
+ 	"math"
+ 	"slices"
++	"strings"
+ )
+ 
+ // Platooning selects whether pods in a queue link into virtual platoons.
+@@ -548,7 +549,11 @@
+ 		return false
+ 	}
+ 	lane := v.blocks.find(v.blockIndex, &v.blocks.cursors[podCursor]).lane
+-	return s.platooning != PlatooningOff && v.Pod.Speed < platoonSlowFraction*v.Route[lane].SpeedLimit
++	fraction := platoonSlowFraction
++	if studyMode == "early-link" && v.destinationStation == studyFocus && strings.HasPrefix(v.Route[lane].ID, studyFocus+"-road-in-") {
++		fraction = 0.8
++	}
++	return s.platooning != PlatooningOff && v.Pod.Speed < fraction*v.Route[lane].SpeedLimit
+ }
+ 
+ // tryLink links the pod at index i to the pod at index ahead, the
+@@ -579,6 +584,18 @@
+ 	current := v.blocks.find(v.blockIndex, &v.blocks.cursors[podCursor]).lane
+ 	limit := v.Route[current].SpeedLimit
+ 	leaderLane := leader.blocks.find(leader.blockIndex, &leader.blocks.cursors[podCursor]).lane
++	if studyMode == "arrival-local" || studyMode == "arrival-empties" {
++		if v.destinationStation == studyFocus || leader.destinationStation == studyFocus {
++			road := studyFocus + "-road-in-"
++			if v.destinationStation != studyFocus || leader.destinationStation != studyFocus ||
++				!strings.HasPrefix(v.Route[current].ID, road) || leader.Route[leaderLane].ID != v.Route[current].ID {
++				return
++			}
++			if studyMode == "arrival-empties" && (v.Pod.Occupied || leader.Pod.Occupied) {
++				return
++			}
++		}
++	}
+ 	if !s.oneSpeedLimit(v, current, limit) || !s.oneSpeedLimit(leader, leaderLane, limit) {
+ 		return
+ 	}
+@@ -789,7 +806,39 @@
+ 		}
+ 		data.stationLimits[lane.StationID] = [2]float64{min(limits[0], lane.SpeedLimit), max(limits[1], lane.SpeedLimit)}
+ 	}
++	if studyMode == "arrival-limits" || studyMode == "arrival-local" || studyMode == "arrival-empties" {
++		for _, station := range network.Stations {
++			if station.ID == studyFocus && len(station.Banks) == 0 {
++				data.stationLimits[station.ID] = studyArrivalLimits(network, station)
++			}
++		}
++	}
+ 	return data
++}
++
++// Collect all speeds reachable from this entry on a station path. A berth,
++// exit, or another station entry can end a path but cannot be an interior node.
++func studyArrivalLimits(network Network, station Station) [2]float64 {
++	stop := network.stationForbidden()
++	outgoing := make(map[string][]Lane)
++	for _, lane := range network.Lanes {
++		outgoing[lane.From] = append(outgoing[lane.From], lane)
++	}
++	seen := map[string]bool{station.Entry: true}
++	queue := []string{station.Entry}
++	limits := [2]float64{math.Inf(1), 0}
++	for len(queue) > 0 {
++		from := queue[0]
++		queue = queue[1:]
++		for _, lane := range outgoing[from] {
++			limits = [2]float64{min(limits[0], lane.SpeedLimit), max(limits[1], lane.SpeedLimit)}
++			if !seen[lane.To] && !stop[lane.To] {
++				seen[lane.To] = true
++				queue = append(queue, lane.To)
++			}
++		}
++	}
++	return limits
+ }
+ 
+ // newLaneShape returns the shape of a lane with the given points.
+--- a/internal/sim/simulation.go
++++ b/internal/sim/simulation.go
+@@ -377,7 +377,10 @@
+ // prepared network, other simulations and clones share it, and no code
+ // changes it.
+ type Simulation struct {
+-	studyHeldTicks int
++	studyHeldTicks                        int
++	studyRoad                             string
++	studyLast                             int64
++	studyCount, studyPairs, studyReorders int
+ 	*networkIndexes
+ 	platooningState
+ 	experimentRecords
+--- /dev/null
++++ b/internal/sim/station_entry_probe_test.go
+@@ -0,0 +1,52 @@
++package sim
++
++import (
++	jsonv2 "encoding/json/v2"
++	"os"
++	"testing"
++)
++
++// TestStationEntrySpan reports the grant across the diverge on each project.
++func TestStationEntrySpan(t *testing.T) {
++	site := os.Getenv("STUDY_FOCUS")
++	file := os.Getenv("STUDY_ENTRY_PROJECT")
++	if file == "" || site == "" {
++		t.Skip("select a station and a project")
++	}
++	raw, err := os.ReadFile(file)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var p sharedExpressProject
++	if err := jsonv2.Unmarshal(raw, &p); err != nil {
++		t.Fatal(err)
++	}
++	s, err := NewFleetWithOrderContract(p.Network, p.Fleet, ExpressOrderContract)
++	if err != nil {
++		t.Fatal(err)
++	}
++	station, ok := s.station(site)
++	if !ok {
++		t.Fatal(site)
++	}
++	for _, road := range p.Network.Lanes {
++		if road.ID != site+"-road-in-01" {
++			continue
++		}
++		for _, b := range station.Berths {
++			route, err := p.Network.RouteForClass(road.From, b.Node, CompactClass)
++			if err != nil {
++				t.Fatal(err)
++			}
++			blocks, _ := s.routeBlocks(route)
++			if route[0].ID != road.ID {
++				t.Fatalf("unexpected entrance %s", route[0].ID)
++			}
++			i := blocks.lanes[1].first - 1
++			end := reservationEnd(&blocks, i)
++			t.Logf("berth %s: from last road cell to %s, grant %.2f m", b.ID, blocks.at(end).lane.ID, blocks.at(end).end-blocks.at(i).start)
++		}
++		return
++	}
++	t.Fatal("missing road")
++}
+--- a/internal/sim/station_operations_study.go
++++ b/internal/sim/station_operations_study.go
+@@ -34,6 +34,8 @@
+ // road, only the lead vehicle contributes a first-blocker sample.
+ func (s *Simulation) StudyStationSample(focus string, counts map[string]int) {
+ 	counts["pair_hold_ticks"] = s.studyHeldTicks
++	counts["consecutive_pairs"] = s.studyPairs
++	counts["priority_changes"] = s.studyReorders
+ 	heads := make(map[string]*vehicle)
+ 	movingAisles := make(map[string]bool)
+ 	reverse := 0
+@@ -58,6 +60,9 @@
+ 			continue
+ 		}
+ 		if strings.HasPrefix(p.LaneID, focus+"-road-in-") {
++			if v.link.leader != 0 {
++				counts["linked_approach_seconds"]++
++			}
+ 			if h := heads[p.LaneID]; h == nil || p.LaneDistance > h.Pod.LaneDistance {
+ 				heads[p.LaneID] = v
+ 			}
+@@ -104,6 +109,7 @@
+ 		if v.Pod.Speed >= 0.1 || v.studyRefusalTick != s.tick {
+ 			continue
+ 		}
++		counts["blocked_"+v.Pod.LaneID]++
+ 		counts["head_"+[...]string{"berth", "node", "track", "junction"}[v.studyRefusal.kind]]++
+ 	}
+ }
+@@ -151,3 +157,62 @@
+ 	}
+ 	return false
+ }
++
++var studyFocus = os.Getenv("STUDY_FOCUS")
++var studyMode = os.Getenv("STUDY_ADMISSION")
++
++// Find the road for a request that would first reserve the station entry lane.
++func (s *Simulation) studyApproach(in intent) string {
++	v := &s.vehicles[in.index]
++	if studyFocus == "" || v.destinationStation != studyFocus {
++		return ""
++	}
++	from := v.blocks.routeLane(in.block)
++	for lane := from; lane < len(v.Route) && lane <= from+2; lane++ {
++		if v.Route[lane].ID != studyFocus+"-access-in" || lane == 0 {
++			continue
++		}
++		entry := v.blocks.lanes[lane].first
++		if entry < in.block || entry > reservationEnd(&v.blocks, in.block) {
++			return ""
++		}
++		road := v.Route[lane-1].ID
++		if strings.HasPrefix(road, studyFocus+"-road-in-") {
++			return road
++		}
++	}
++	return ""
++}
++
++// Give one young request from the last road the first eligible slot.
++// Existing grants and the ordinary grant checks still determine who can enter.
++func (s *Simulation) studyOrder(requests []intent) {
++	if studyMode != "pair" || s.studyCount != 1 || s.tick-s.studyLast > 30*TicksPerSecond {
++		return
++	}
++	first := -1
++	for i, in := range requests {
++		if in.studyRoad == "" || in.emergency != 0 || in.promoted != 0 || s.tick-in.since >= admissionAgeTicks {
++			continue
++		}
++		if first == -1 {
++			first = i
++		}
++		if in.priority != requests[first].priority {
++			return
++		}
++		if in.studyRoad == s.studyRoad {
++			if i != first {
++				// Rotate only the slots of competing approaches.
++				for j := i - 1; j >= first; j-- {
++					if requests[j].studyRoad != "" {
++						requests[j], requests[i] = requests[i], requests[j]
++						i = j
++					}
++				}
++				s.studyReorders++
++			}
++			return
++		}
++	}
++}
+--- a/internal/sim/traffic.go
++++ b/internal/sim/traffic.go
+@@ -560,6 +560,7 @@
+ }
+ 
+ type intent struct {
++	studyRoad    string
+ 	index, block int
+ 	since        int64
+ 	priority     int
+@@ -663,11 +664,26 @@
+ 			intents[i].promoted = tiers.promoted[intents[i].index]
+ 		}
+ 	}
++	for i := range intents {
++		intents[i].studyRoad = s.studyApproach(intents[i])
++	}
+ 	slices.SortFunc(intents, func(a, b intent) int {
+ 		return compareAdmission(a, b, s.tick)
+ 	})
++	s.studyOrder(intents)
+ 	for _, in := range intents {
+ 		s.grant(in)
++		if in.studyRoad != "" && s.vehicles[in.index].reservedThrough >= in.block {
++			if s.studyRoad == in.studyRoad {
++				s.studyCount++
++			} else {
++				s.studyCount = 1
++			}
++			s.studyRoad, s.studyLast = in.studyRoad, s.tick
++			if s.studyCount == 2 {
++				s.studyPairs++
++			}
++		}
+ 	}
+ 	clear(intents)
+ 	work.intents = intents[:0]

@@ -1,0 +1,273 @@
+# Station entry queues at Waterloo and Oxford Circus
+
+At Waterloo, the first admission onto the station approach can reserve track all the way to the selected berth.
+A pod taking berth five needs 310 m in that first grant.
+A pod waiting for another berth can therefore hold up a second feeder road while the track immediately ahead is empty.
+The [earlier Wharf incident study](waterloo-junctions.md) found that the owner of the first blocking resource was usually another arrival.
+
+## Clearing the entry junction
+
+The simulator reserves a continuous junction crossing in one grant.
+At a lane endpoint the pod must also own the first cell on the next lane.
+If that cell starts another conflict zone, the grant extends again.
+An approach with an independently reservable track cell lets a pod clear the entry junction before the berth inlet is available.
+The next feeder head can then compete for the junction.
+
+We kept the five Waterloo berths, six feeder roads, fleet, and timetables fixed.
+Each extension adds straight track between the entry and the first row and between the last departure junction and the exit.
+It moves all five berth rows by the same distance along the arrival lane.
+On feeder road 01 we measured the actual end of the Compact grant for each berth and screened the resulting network for clearance.
+
+| Additional length | End of first grant for berth five | Mean wait | Mean of seed p95 waits | Boarded during offers |
+| ---: | --- | ---: | ---: | ---: |
+| 0 m | Berth five inlet, 310 m | 862 s | 1,646 s | 118 |
+| 20 m | Berth five inlet, 330 m | 943 s | 1,807 s | 112 |
+| 40 m | First arrival link, 91 m | 627 s | 1,134 s | 141 |
+| 60 m | First arrival link, 90 m | 616 s | 1,111 s | 142 |
+
+Each row uses the same three 15-minute bursts of on-demand departures, 112 parties per seed.
+The separate Wharf incident pilot also offers named Express parties.
+All 336 trips finished in each layout.
+Adding 20 m made the reservation longer and increased the wait.
+The 40 m option gained 23 boardings during the burst, one fewer than the 60 m option.
+Both layouts occupy more land at Waterloo.
+Trying to fit the extra 40 or 60 m inside the original footprint made the lanes between rows shorter than the 40 m minimum for the shared Express geometry.
+The layout validator rejected both.
+
+With alternating arrivals and departures, the 60 m extension cut the mean wait from 477 to 355 s.
+All 672 mixed-direction trips finished in both layouts.
+We also checked every tick of mixed seed 1 on the control and the 40 m extension.
+Both completed all 224 trips and passed separation, the independent body check, and the simulation contract.
+On that schedule the 40 m extension cut mean wait from 475 to 363 s and mean order-to-alight time from 2,155 to 1,782 s.
+At Oxford Circus, a 40 m extension cut the departure-burst mean wait from 640 to 523 s and raised boardings during offers from 137 to 156.
+
+### Keeping the original Waterloo footprint
+
+Two other layouts moved only the entry node.
+Both passed project validation, the London layout audit, and the parking clearance check.
+The first moved the entry 47 m toward the exit and 21 m away from the berth rows.
+The second used 53 m and 34 m.
+The feeder's first grant ended on the first arrival link in both layouts, at 89 and 110 m respectively.
+Both retained the original 124.77 by 398.6 m site and all five berths.
+
+Neither improved the departure burst.
+The two mean waits were 919 and 908 s, with 112 and 109 boardings during offers, against 862 s and 118 boardings in the control.
+In the first layout, stopped feeder heads reported a junction as their first blocker in 2,707 one-second samples, down from 6,415.
+Track cells now accounted for 4,819 samples, up from zero.
+Shortening the first grant alone did not clear the queue faster.
+
+## Admission order and platoons
+
+The default grants requests by emergency status, priority, and waiting time.
+It has no round-robin turn per feeder road.
+We tested whether a second eligible pod from the last admitted road should get the next turn.
+The preference expires in 30 seconds, covers at most two consecutive grants, and leaves the existing grant and motion checks in force.
+No pod waits to form a pair.
+
+Across both load directions and three seeds, the pair rule changed the order of requests 5,703 times at Waterloo and 6,058 times at Oxford Circus.
+Both stations had the same passenger waits and completion counts as the control on every schedule.
+At Waterloo the control already recorded 44,213 follower-seconds on the approaches.
+The limiting grant still covered the same occupied track after the priority change.
+
+A second rule requested track based on the current speed plus two seconds of acceleration, capped at the current lane limit.
+It kept the existing stopping distance and safe following gap.
+Mean departure-burst wait rose from 862 to 872 s at Waterloo and from 640 to 646 s at Oxford Circus.
+
+### Platoon eligibility at Oxford Circus
+
+Raising the speed threshold to form a link on an approach from 50% to 80% of the lane limit left Oxford with zero linked approach samples.
+At Waterloo it changed the mean departure wait by less than a second.
+Oxford had a different constraint.
+An outgoing station road with a lower speed limit prevented two incoming pods from linking even when neither could use that road on the way to a berth.
+See [the speed-limit rule](../contracts/london-fillets-proposal.md#31-platoons-and-one-speed-limit).
+
+The experiment kept the one-speed test for the rest of each pod's committed route.
+For an unbanked destination it also followed every directed path out of the entry, stopping each search at a berth, exit, or another station boundary.
+Every speed found had to match the route.
+This check includes possible terminal paths after berth selection and includes lanes without a station tag.
+It changed the destination check only for Oxford and kept the operating speed limits, braking, shared-route requirement, and following gap.
+
+| Oxford load | Control mean wait | Trial mean wait | Control p95 | Trial p95 | Boarded during offers, control / trial |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Departure bursts | 640 s | 598 s | 1,157 s | 1,094 s | 137 / 145 |
+| Alternating arrivals and departures | 355 s | 344 s | 1,110 s | 1,031 s | 432 / 433 |
+
+Departure bursts had 7,557 linked follower-seconds on the approaches, up from zero.
+Mean order-to-alight time fell in all three departure bursts.
+In the alternating load it rose from 1,552 to 1,590 s, with an increase on every seed.
+In the first mixed seed, the independent body check, the simulation contract, and the separation check passed at every tick.
+At tick 9,960 the physical restore kept a linked approach follower and its leader, and the restored run passed the same checks for ten more simulated seconds.
+The rule improves boarding at a busy origin, but the mixed-direction runs do not justify a network-wide change.
+
+### Linking empty pods on the same feeder
+
+Two narrower rules kept the arrival-path speed test but allowed a new link only when both pods were already on the same incoming station road and bound for Oxford.
+The second rule also required both pods to be empty.
+Existing links could drain through the station, and an occupied pod kept its ordinary motion controls.
+
+| New link eligibility | Burst boardings | Burst mean wait | Burst order to alight | Mixed mean wait | Mixed order to alight |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control | 137 | 639.7 s | 1,424.8 s | 355.1 s | 1,552.3 s |
+| Same feeder | 141 | 630.4 s | 1,414.4 s | 352.7 s | 1,553.7 s |
+| Two empty pods on the same feeder | 141 | 630.4 s | 1,414.4 s | 352.5 s | 1,547.0 s |
+
+The empty-pod rule kept the destination-only result because occupied arrivals could not form a new link under it.
+All 672 mixed trips completed.
+On mixed seed 1, all per-tick motion checks passed and a linked follower kept its leader through a physical restore at tick 13,770.
+It had the best mixed order-to-alight result of the four link rules.
+The benefit was small and varied by seed.
+For example, departure-burst wait rose from 614 to 630 s on seed 3, and the three-seed burst p95 went from 1,157 to 1,162 s.
+This is the candidate to test at a second station before changing the general platoon policy.
+
+## Bank and Monument under incidents
+
+Two emergencies on different feeders missed the 600 s deadline at Bank in the [local default qualification](shared-compact-qualification.md).
+We replayed the failing incident branch on two layouts with almost the same additional footprint.
+One retained the two berths and added 40 m before the first row.
+The other put a third berth one row beyond the original two.
+The site is 123.03 m wide in all three layouts.
+Its depth is 264.93 m in the control, 304.93 m with the extension, and 305.93 m with the third berth.
+Each layout passed the static network and parking audits.
+
+Each layout ran its own reference, then used the same incident seed, warm period, save, and rewind schedule.
+The driver selects eligible pods at the time of each incident, so record counts can change across layouts.
+
+| Bank layout | Late emergencies | Longest unblocked | Mean wait | Trips completed | Peak queue | Time to settle |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Two berths, original | 2 of 14 | 767.7 s | 418.5 s | 1,328 | 178 | Did not settle |
+| Two berths, 40 m longer approach | 0 of 12 | 141.6 s | 359.6 s | 1,359 | 155 | 862 s |
+| Three berths, one extra row | 0 of 12 | 128.9 s | 355.4 s | 1,366 | 159 | 730 s |
+
+Both candidates passed the branch with one save and six rewinds.
+All three accepted the same 239 named Express parties, carrying 2,640 passengers.
+The third berth accepts Compact, Legacy and Express pods.
+It completed seven more trips than the longer approach at the cost of one extra meter of site depth.
+
+The ordinary two-way bursts reversed that ranking.
+On the three matched seeds, mean wait fell from 378.4 to 343.7 s with the longer approach, and the mean of the seed p95 waits fell from 1,206.5 to 1,057.7 s.
+All 672 trips completed with both the original and extended two-berth layouts.
+Mean order-to-alight time fell from 1,881.4 to 1,692.3 s.
+On mixed seed 1, the extended two-berth layout completed all 224 trips with the independent body, separation and simulation contract checks on every tick.
+With the third berth, seed 1 still had 89 of 224 trips unfinished at 90 minutes.
+Extending seed 1 to three hours gave the same 135 completions and 104 station exits as at 90 minutes.
+During each of those extra 5,400 simulated seconds, the head of each of roads 01, 04, 05, and 08 reported a refusal for an occupied track cell.
+The third berth completed 583 of the 672 trips across the three seeds.
+Counting only completed journeys would favor that layout by leaving out its unfinished trips.
+For both routine traffic and the incident branch, the two-berth station with the longer approach is the candidate for a full qualification run.
+
+## Wharf under incidents
+
+The Wharf control repeated emergency `i1.17` on `express-08` in seed 2.
+In the 45-minute incident pilot and its 30-minute clear, the longest time free of faults was 699.9 s, above the 600 s limit.
+The same incident input and progress rule ran on the network with the 60 m Waterloo extension.
+
+| Seed 2 incident arm | Longest unblocked emergency | Late records | Peak queue | Mean wait | Completed | Interrupted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original Wharf | 699.9 s | 1 | 96 | 229 s | 835 | 17 |
+| Waterloo plus 60 m | 340.5 s | 0 | 130 | 296 s | 832 | 19 |
+
+Each arm ran with its own reference queue.
+The longer entry cleared the pilot's emergency deadline but increased the peak queue and the passenger wait.
+
+The six-hour run on the same seed gave a different passenger result.
+The control numbers come from the [Wharf release record](../contracts/express-wharf-qualification-proposal.md).
+The 60 m extension ran the same incident and reference inputs, with separation checks on 708,012 ticks and 26,230 independent body checks during the incident arm.
+
+| Six-hour seed 2 incident arm | Longest unblocked emergency | Late records | Queue peak | Mean wait | Completed | Time to settle |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original Wharf | 699.9 s | 1 of 87 | 200 | 634.9 s | 5,608 | 221 s |
+| Waterloo plus 60 m | 373.7 s | 0 of 85 | 150 | 420.2 s | 5,854 | 524 s |
+
+The new layout passed the emergency and queue gates on this arm.
+It interrupted 119 trips and completed 246 more than the original.
+The peak queue fell by 50, although it took longer to settle after the clear.
+Its reference completed 5,961 trips, with a peak queue of 130 and a mean wait of 322.2 s.
+The other seed, the emergency-only arms, and the release cadence of an independent body check at every incident tick still need to run on this layout before a Wharf rollout.
+
+## Shorter roads at three quieter stations
+
+We ranked the remaining three-berth stations by the largest share of trip ends in any of the six demand bands.
+Queensbury, Balham, and Chalk Farm were next after the three in the previous study.
+At each site we moved the core 10 m toward the junction and kept the mainline portals fixed.
+Each layout passed the project, clearance, and parking audits.
+The areas are the station-axis bounding rectangles, including the feeder roads.
+
+| Station | Site area saved | Reduction | Mean burst wait, current / shorter | p95, current / shorter |
+| --- | ---: | ---: | ---: | ---: |
+| Queensbury | 1,214 m² | 6.5% | 1,180.0 / 1,178.8 s | 1,562.6 / 1,557.6 s |
+| Balham | 1,225 m² | 6.5% | 801.1 / 795.9 s | 1,142.5 / 1,130.4 s |
+| Chalk Farm | 1,215 m² | 6.5% | 661.3 / 661.4 s | 1,093.3 / 1,093.6 s |
+
+All sites completed the same 336 trips in each direction and had identical boarding counts during the offer window before and after the move.
+
+Combining Queensbury and Balham gave the same local burst results as the single-site layouts.
+Across three one-hour morning profiles, mean wait changed from 317.3 to 316.9 s.
+The evening mean held at 176.0 s.
+Including Chalk Farm saved 3,654 m² across the three sites.
+With all three sites changed, each local result matched its single-site trial.
+The city mean was 316.8 s in the morning and 176.0 s in the evening.
+All three layouts completed all 1,797 trips in each band.
+The mean of the three seed p95 waits was 1,064.0 s in the morning and 463.4 s in the evening on all layouts.
+
+## Reproduce a screen
+
+The [per-schedule measurements](../measurements/station-admission.csv) include the passenger counts, wait and journey times, and stopped feeder-head samples on each road.
+
+Export the current local default before applying a study patch.
+The footprint patch can also generate historical layouts and changes the generator for that purpose.
+
+```sh
+go run ./cmd/scenario -preset london-full -output "$dir/default.json"
+go run ./cmd/scenario -preset london-full -express wharf -output "$dir/wharf.json"
+python3 tools/londonfull/station_footprint.py "$dir/default.json" "$dir/default.json" \
+    entry-buffer "$dir/buffer.json" --stations 940GZZLUWLO --buffer-meters 40
+```
+
+In a temporary checkout, apply the three patches in order.
+Each simulation uses one worker.
+
+```sh
+git apply tools/londonfull/station_footprint_study.patch
+git apply tools/londonfull/station_operations_study.patch
+git apply tools/londonfull/station_admission_study.patch
+FOOTPRINT_FILES="$dir/buffer.json" go test ./internal/scenarios -run '^TestFootprintFiles$' -count=1 -v
+STUDY_FOCUS=940GZZLUWLO STUDY_ENTRY_PROJECT="$dir/buffer.json" \
+    go test ./internal/sim -run '^TestStationEntrySpan$' -count=1 -v
+STUDY_FOCUS=940GZZLUWLO STUDY_ADMISSION=control go run ./cmd/compare \
+    -project "$dir/buffer.json" -focus 940GZZLUWLO -patterns destination,hub-burst \
+    -burst-size 3 -request-every 8s -arrivals-for 15m -duration 90m -stop-when-drained \
+    -platoon-policies virtual -seeds 1,2,3 -workers 1 -format csv
+```
+
+To reproduce the first same-footprint candidate, use `offset-entry` in the geometry command with `--entry-offset 47 21` in place of `--buffer-meters 40`.
+Use `STUDY_ADMISSION=pair`, `rolling`, `early-link`, `arrival-limits`, `arrival-local`, or `arrival-empties` to select an experimental rule.
+The default samples separation, the simulation contract, and order accounting every five simulated seconds.
+Use `STUDY_EVERY_TICK=1` to check each tick, including the independent body oracle.
+With the arrival-path speed rules, this also checks a physical restore of the first linked follower on a focus approach.
+For alternating incoming and outgoing parties, set `STUDY_MIXED=1`, use `-pattern hub-burst`, and set `-request-every 4s`.
+The compare command writes passenger outcomes to standard output and station counters to standard error.
+Match them by schedule ID, load pattern, and seed.
+A head-blocker count includes only the first refused resource for the stopped lead pod on each road at each one-second sample.
+
+To replay the two late Bank emergencies on the original geometry, run the incident branch in the instrumented checkout.
+
+```sh
+PODSIM_SOAK=1 PODSIM_SOAK_PRESETS=london-full:shared-compact \
+    STUDY_EMERGENCY_RECORDS=i9.32,i9.37 \
+    go test ./internal/session -count=1 -v -parallel=1 -timeout=40m \
+    -run '^TestIncidentSoak$/^london-full:shared-compact$/^seed-1$/^reference$/^incidents$/^branch-3$'
+```
+
+To compare the two Bank layouts, generate each from the exported default with `--stations 940GZZLUBNK`.
+Use `entry-buffer --buffer-meters 40` or `extra-row`, putting the output path after the layout name as in the Waterloo example.
+Set `STUDY_LOCAL_PROJECT` to the resulting project file in the branch command.
+The driver runs the reference and incident traffic on that geometry.
+For the Wharf comparison, use a Wharf project with the Waterloo entry extension and select the six-hour seed.
+
+```sh
+PODSIM_SOAK=1 PODSIM_SOAK_PRESETS=london-full:wharf PODSIM_SOAK_SHAPE=seeds \
+    PODSIM_SOAK_FIRST_SEED=2 PODSIM_SOAK_SEEDS=1 PODSIM_SOAK_HOURS=6 \
+    PODSIM_SOAK_ARMS=reference,incidents STUDY_WHARF_PROJECT="$dir/wharf-buffer.json" \
+    go test ./internal/session -count=1 -v -parallel=1 -timeout=90m \
+    -run '^TestIncidentSoak$/^london-full:wharf$/^seed-2$/^reference$'
+```

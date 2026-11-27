@@ -228,7 +228,72 @@ def shift_three_berth_site(network, station, nodes, variant, center, axis, later
             )
 
 
-def edit_station(network, station, template, variant, pitch, extra):
+def append_straight_row(network, station, positions):
+    """Continue the arrival and departure lanes by one berth row."""
+    if len(station["berths"]) < 2 or station.get("banks"):
+        raise ValueError("the extra row needs two straight berth rows and no banks")
+    previous, last = station["berths"][-2:]
+    old = last["id"]
+    new = station["id"] + f"-{len(station['berths']) + 1:02d}"
+    node_suffixes = ("-arrival", "-node", "-departure")
+    lane_suffixes = ("-arrival-link", "-in", "-out", "-departure-link")
+    lanes = {lane["id"]: lane for lane in network["lanes"]}
+    if any(berth["id"] + s not in positions for berth in (previous, last) for s in node_suffixes):
+        raise ValueError("the extra row needs arrival and departure nodes at both rows")
+    if any(old + s not in lanes for s in lane_suffixes):
+        raise ValueError("the extra row needs arrival and departure lanes at the last row")
+    if any(new + s in positions for s in node_suffixes) or any(new + s in lanes for s in lane_suffixes):
+        raise ValueError("the extra row would reuse an existing node or lane")
+    copies = {previous["id"] + suffix: old + suffix for suffix in ("-arrival", "-departure")}
+    new_nodes = []
+    new_lanes = []
+    for suffix in node_suffixes:
+        node = positions[old + suffix]
+        position = xy(node["position"])
+        step = position - xy(positions[previous["id"] + suffix]["position"])
+        copies[old + suffix] = new + suffix
+        new_nodes.append(dict(node, id=new + suffix, position=point(position + step)))
+    for suffix in lane_suffixes:
+        lane = lanes[old + suffix]
+        if "control" in lane or lane["from"] not in copies or lane["to"] not in copies:
+            raise ValueError("the extra row needs a straight arrival and departure chain")
+        new_lanes.append(dict(lane, id=new + suffix, **{"from": copies[lane["from"]], "to": copies[lane["to"]]}))
+    network["nodes"].extend(new_nodes)
+    network["lanes"].extend(new_lanes)
+    station["berths"].append(dict(last, id=new, node=new + "-node"))
+
+
+def extend_arrival_rows(network, station, positions, meters, fixed_outer):
+    """Lengthen the lane before the first row. Optionally keep the last row in place."""
+    berths = station["berths"]
+    first = berths[0]["id"] + "-arrival"
+    if first not in positions or len(berths) < 2:
+        raise ValueError("the stopping section needs at least two arrival rows")
+    direction = xy(positions[first]["position"]) - xy(positions[station["entry"]]["position"])
+    axis = direction / abs(direction)
+    shifts = {}
+    previous = 0
+    for i, berth in enumerate(berths):
+        shift = meters * (1 - i / (len(berths) - 1)) if fixed_outer else meters
+        arrival = xy(positions[berth["id"] + "-arrival"]["position"])
+        distance = ((arrival - xy(positions[station["entry"]]["position"])) / axis).real + shift
+        if distance <= previous:
+            raise ValueError("the stopping section would reverse the arrival rows")
+        previous = distance
+        for suffix in ("-node", "-arrival", "-departure"):
+            key = berth["id"] + suffix
+            shifts[key] = shift * axis
+            positions[key]["position"] = point(xy(positions[key]["position"]) + shifts[key])
+    for lane in network["lanes"]:
+        start, end = shifts.get(lane["from"], 0), shifts.get(lane["to"], 0)
+        if (start or end) and "control" in lane:
+            lane["control"] = point(xy(lane["control"]) + (start + end) / 2)
+            if start != end:
+                limit = curve_limit(positions[lane["from"]]["position"], lane["control"], positions[lane["to"]]["position"])
+                lane["speedLimit"] = min(lane["speedLimit"], limit)
+
+
+def edit_station(network, station, template, variant, pitch, extra, buffer_meters=60, fixed_outer=False, entry_offset=None):
     site = station["id"] + "-"
     positions = {n["id"]: n for n in network["nodes"]}
     entry, exit_ = [xy(positions[station[k]]["position"]) for k in ["entry", "exit"]]
@@ -240,6 +305,19 @@ def edit_station(network, station, template, variant, pitch, extra):
     def at(x, y):
         return point(center + x * axis + y * lateral)
 
+    if variant == "extra-row":
+        append_straight_row(network, station, positions)
+        return measure(network, axis, False, site), measure(network, axis, True, site)
+    if variant == "offset-entry":
+        if site + "01-arrival" not in positions or entry_offset is None:
+            raise ValueError("the entry offset needs a row station and two coordinates")
+        along, back = entry_offset
+        toward_rows = xy(positions[site + "01-arrival"]["position"]) - entry
+        positions[station["entry"]]["position"] = point(entry + along * axis - back * toward_rows / abs(toward_rows))
+        return measure(network, axis, False, site), measure(network, axis, True, site)
+    if variant == "entry-buffer":
+        extend_arrival_rows(network, station, positions, buffer_meters, fixed_outer)
+        return measure(network, axis, False, site), measure(network, axis, True, site)
     if variant in ("junction-side-berth", "shorter-access", "compact-access"):
         if len(station["berths"]) != 3 or site + "01-arrival" in positions:
             raise ValueError("this study needs three paired passenger berths")
@@ -308,6 +386,9 @@ def main():
             "two-short-aisles",
             "four-short-aisles",
             "angled-pull-through",
+            "entry-buffer",
+            "offset-entry",
+            "extra-row",
             "shorter-access",
             "compact-access",
             "junction-side-berth",
@@ -327,7 +408,20 @@ def main():
         default=0,
         help="Additional stopping places for the infill study",
     )
+    parser.add_argument("--buffer-meters", type=float, help="Length added before the first arrival row (default 60 m)")
+    parser.add_argument("--fixed-outer-row", action="store_true", help="Keep the outer row in its original position")
+    parser.add_argument("--entry-offset", nargs=2, type=float, metavar=("ALONG", "BACK"),
+                        help="Move the entry toward the exit and away from the first row, in meters")
     args = parser.parse_args()
+    if (args.entry_offset is not None) != (args.variant == "offset-entry"):
+        parser.error("--entry-offset requires the offset-entry layout and both coordinates")
+    if args.entry_offset and not all(math.isfinite(value) for value in args.entry_offset):
+        parser.error("entry coordinates must be finite")
+    if (args.buffer_meters is not None or args.fixed_outer_row) and args.variant != "entry-buffer":
+        parser.error("buffer options need the entry-buffer layout")
+    buffer_meters = 60 if args.buffer_meters is None else args.buffer_meters
+    if not math.isfinite(buffer_meters) or buffer_meters <= 0:
+        parser.error("buffer length must be finite and positive")
     if args.extra_berths < 0 or (args.extra_berths and args.variant != "infill"):
         parser.error("--extra-berths needs a nonnegative count and the infill layout")
     if args.max_berths is not None and (args.stations != "all" or args.max_berths < 1):
@@ -338,8 +432,9 @@ def main():
     network = config["network"]
     template = json.loads(args.template.read_bytes())["network"]
     excluded = {g["stationID"] for g in network.get("maneuverGroups", [])}
-    for service in config.get("expressServices", []):
-        excluded.update([service["from"], service["to"]])
+    if args.variant not in ("entry-buffer", "offset-entry", "extra-row"):
+        for service in config.get("expressServices", []):
+            excluded.update([service["from"], service["to"]])
     eligible = {
         s["id"]: s for s in network["stations"] if not s["parkingOnly"] and s["id"] not in excluded
     }
@@ -366,6 +461,9 @@ def main():
                 "curved-fan",
                 "split-curved-fan",
                 "infill",
+                "entry-buffer",
+                "offset-entry",
+                "extra-row",
                 "shorter-access",
                 "junction-side-berth",
                 "compact-access",
@@ -374,7 +472,8 @@ def main():
         ):
             parser.error("this layout needs four berths")
         core, whole = edit_station(
-            network, station, template, args.variant, args.pitch, args.extra_berths
+            network, station, template, args.variant, args.pitch, args.extra_berths,
+            buffer_meters, args.fixed_outer_row, args.entry_offset,
         )
         print(station["id"], len(station["berths"]), *core, *whole)
     if args.variant != "baseline":
