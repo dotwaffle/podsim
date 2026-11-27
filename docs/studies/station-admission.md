@@ -353,8 +353,41 @@ The [five-minute queue readings](../measurements/station-access-incident-queue.c
 At minute 70 the default had 97 pending orders and the candidate had 93.
 By minute 90 the counts were 96 and 130.
 The largest gap was 71 orders at minute 230 (128 and 199).
-A trace of blocked approaches and active incidents during minutes 70 to 90 could identify which station contributed to the delay.
 The maintainer deferred the desktop Chrome review.
+
+#### Paired trace of the Waterloo and Bank queues
+
+Both layouts reproduced all 18 five-minute queue counts through minute 90 of the seed 2 mixed-incident run.
+Each passed 162,987 full checks and 162,987 lateral checks.
+From minutes 70 to 90, the trace recorded pending orders, pod waits, berth occupancy, and active incidents every five seconds.
+Each sample precedes the driver events for that tick.
+
+| Minute | Express orders waiting, default / candidate | On-demand orders waiting, default / candidate | Occupied Waterloo berths, default / candidate |
+| ---: | ---: | ---: | ---: |
+| 70 | 56 / 55 | 41 / 38 | 1 / 5 |
+| 75 | 52 / 64 | 37 / 37 | 3 / 5 |
+| 80 | 52 / 63 | 33 / 35 | 1 / 3 |
+| 85 | 52 / 76 | 33 / 34 | 2 / 2 |
+| 90 | 51 / 90 | 45 / 40 | 2 / 1 |
+
+The same fault started on `express-07` at tick 120,402 in both runs.
+On the default, the pod stopped at Waterloo berth 01.
+On the candidate, it stopped on the shared Waterloo-to-Bank lane.
+From minute 70 through 76 min 40 s, three other stopped pods had blocker chains ending at that fault on every candidate reading.
+The default had none.
+The first sample after the fault cleared was at 76 min 45 s.
+
+At minute 75, all five candidate Waterloo berths held Express pods and both Bank berths held ordinary pods.
+Five Waterloo Express orders reported that they were waiting for destination access.
+On the Bank-to-Waterloo line, 11 stopped pods had blocker chains ending at `express-06` in Waterloo berth 04.
+At minute 80, after the fault cleared, ten stopped pods on that line still had chains ending at berth 04, then occupied by `express-14`.
+
+At minute 90, the candidate had 39 extra Express orders waiting, including 30 at Waterloo, and five fewer on-demand orders.
+Both layouts had accepted 1,241 orders.
+Across all 241 samples per layout, neither showed a stopped pod with a wait reason on a tagged approach or entry lane at Temple, Turnpike Lane, or Northolt.
+These [five-second measurements](../measurements/station-access-blockers.csv) locate the observed congestion on the shared Express corridor.
+The trace begins after the fault started, so it cannot identify which geometry change put `express-07` on the line.
+To isolate the effect of fault location, compare the same pod fault at a berth and on the shared line with station geometry fixed.
 
 ## Combined Bank and shorter-station layout
 
