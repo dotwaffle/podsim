@@ -70,6 +70,16 @@ All 334 observed emergency records stayed within the 600 s limit.
 The routine branch test restores a warm state and rewinds six times.
 Its Bank failure above remains open on the local default.
 
+### CPU cost of the release checks
+
+A CPU profile covered 9,000 incident ticks on seed 2, from simulated minute 40 to minute 45.
+The queue grew from 67 to 72 orders.
+The sample covered 20.16 wall seconds and 22.75 CPU seconds across all threads.
+The per-tick checks used 56.8% of sampled CPU.
+Building and validating the saved-state snapshot accounted for 24.8% of total CPU, included in the checks.
+Advancing the session used 24.4% of total CPU, and background garbage collection used 15.4%.
+These percentages describe one five-minute interval of the incident arm.
+
 ## Server cost
 
 A Go client read one stream while the server ran a project with ten on-demand orders per minute at speed 60.

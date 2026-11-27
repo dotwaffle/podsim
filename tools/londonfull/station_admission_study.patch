@@ -368,16 +368,19 @@
 +}
 --- a/internal/sim/station_operations_study.go
 +++ b/internal/sim/station_operations_study.go
-@@ -34,6 +34,8 @@
+@@ -34,6 +34,11 @@
  // road, only the lead vehicle contributes a first-blocker sample.
  func (s *Simulation) StudyStationSample(focus string, counts map[string]int) {
  	counts["pair_hold_ticks"] = s.studyHeldTicks
 +	counts["consecutive_pairs"] = s.studyPairs
 +	counts["priority_changes"] = s.studyReorders
  	heads := make(map[string]*vehicle)
++	if studyBlockerTrace && (s.tick == 5400*TicksPerSecond || s.tick == 10799*TicksPerSecond) {
++		defer s.studyTraceBlockers(heads)
++	}
  	movingAisles := make(map[string]bool)
  	reverse := 0
-@@ -58,6 +60,9 @@
+@@ -58,6 +63,9 @@
  			continue
  		}
  		if strings.HasPrefix(p.LaneID, focus+"-road-in-") {
@@ -387,7 +390,7 @@
  			if h := heads[p.LaneID]; h == nil || p.LaneDistance > h.Pod.LaneDistance {
  				heads[p.LaneID] = v
  			}
-@@ -104,6 +109,7 @@
+@@ -104,6 +112,7 @@
  		if v.Pod.Speed >= 0.1 || v.studyRefusalTick != s.tick {
  			continue
  		}
@@ -395,7 +398,7 @@
  		counts["head_"+[...]string{"berth", "node", "track", "junction"}[v.studyRefusal.kind]]++
  	}
  }
-@@ -151,3 +157,62 @@
+@@ -151,3 +160,62 @@
  	}
  	return false
  }
@@ -495,3 +498,33 @@
  	}
  	clear(intents)
  	work.intents = intents[:0]
+--- /dev/null
++++ b/internal/sim/station_blockers_study.go
+@@ -0,0 +1,27 @@
++package sim
++
++import (
++	"fmt"
++	"maps"
++	"os"
++	"slices"
++)
++
++var studyBlockerTrace = os.Getenv("STUDY_BLOCKER_TRACE") == "1"
++
++// Follow each feeder head to its last blocker or the first repeated pod.
++func (s *Simulation) studyTraceBlockers(heads map[string]*vehicle) {
++	for _, road := range slices.Sorted(maps.Keys(heads)) {
++		seen := make(map[string]bool)
++		for v := heads[road]; v != nil && !seen[v.Pod.ID]; v = s.findVehicle(v.Pod.BlockedBy) {
++			seen[v.Pod.ID] = true
++			resource := "none"
++			if v.studyRefusalTick == s.tick {
++				r := v.studyRefusal
++				resource = fmt.Sprintf("%d:%s:%d", r.kind, r.id, r.cell)
++			}
++			fmt.Fprintf(os.Stderr, "blocker tick=%d road=%s pod=%s lane=%s dest=%s berth=%s resource=%s owner=%s cycle=%t\n",
++				s.tick, road, v.Pod.ID, v.Pod.LaneID, v.destinationStation, v.destination.ID, resource, v.Pod.BlockedBy, seen[v.Pod.BlockedBy])
++		}
++	}
++}

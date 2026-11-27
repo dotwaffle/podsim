@@ -117,7 +117,26 @@ On mixed seed 1, all per-tick motion checks passed and a linked follower kept it
 It had the best mixed order-to-alight result of the four link rules.
 The benefit was small and varied by seed.
 For example, departure-burst wait rose from 614 to 630 s on seed 3, and the three-seed burst p95 went from 1,157 to 1,162 s.
-This is the candidate to test at a second station before changing the general platoon policy.
+
+### Second-site check at Stratford
+
+Stratford and Oxford each have four passenger berths, six feeder roads, and no separate station banks.
+Four Stratford feeders and all nine directed arrival links allow 14 m/s.
+We compared the ordinary rule with links between two empty pods on the same incoming feeder, using the same three schedules per load.
+
+| Load | Boardings during offers, ordinary / linked | Mean wait, s | Mean seed p95 wait, s | Mean order to alight, s |
+| --- | ---: | ---: | ---: | ---: |
+| Departure burst | 112 / 108 | 908.2 / 907.8 | 1,681.1 / 1,705.6 | 2,069.4 / 2,069.6 |
+| Alternating arrivals and departures | 389 / 395 | 521.3 / 519.5 | 1,648.3 / 1,638.2 | 2,279.3 / 2,271.8 |
+
+Each burst arm completed all 336 trips.
+Both mixed arms completed 671 of 672 trips in 90 minutes, with the same seed still outstanding.
+Extending that seed by 85 simulated seconds let both arms drain at 5,485 s.
+Including the last trip, mixed order-to-alight time averaged 2,282.8 s under the ordinary rule and 2,275.3 s with linking.
+Mixed seed 1 passed 162,000 per-tick checks and kept the linked follower and its leader through a physical restore at tick 12,270.
+The new rule produced 14,033 linked follower-seconds during the burst runs and 2,580 in mixed traffic.
+The ordinary rule produced zero at the focus approach.
+The mixed gain and the lower burst boarding count support keeping the rule experimental.
 
 ## Bank and Monument under incidents
 
@@ -154,6 +173,25 @@ During each of those extra 5,400 simulated seconds, the head of each of roads 01
 The third berth completed 583 of the 672 trips across the three seeds.
 Counting only completed journeys would favor that layout by leaving out its unfinished trips.
 For both routine traffic and the incident branch, the two-berth station with the longer approach is the candidate for a full qualification run.
+
+### Circular wait on the Bank to Cannon Street link
+
+On mixed seed 1, we followed the owner of each refused track cell from the head of each blocked road.
+Roads 01, 04, 05, and 08 all led to the same five pods.
+The chain for each road was identical at 90 minutes and at 2 hours, 59 minutes, 59 seconds.
+Every request in this cycle needed cell zero of the listed lane.
+
+| Waiting pod | Requested lane | Pod that held the cell |
+| ---: | --- | ---: |
+| 251 | `london-link-094-ab-2` | 118 |
+| 118 | `940GZZLUCST-move-01-01` | 209 |
+| 209 | `london-link-094-ba-1` | 170 |
+| 170 | `london-link-094-ba-2` | 147 |
+| 147 | `london-link-094-ab-1` | 251 |
+
+Pods 118 and 170 had destinations at Bank berths one and two.
+Pod 147 had a destination at Cannon Street berth two.
+Changing the order of arrivals on the four feeders cannot release any of these five cells.
 
 ## Wharf under incidents
 
@@ -209,6 +247,28 @@ The city mean was 316.8 s in the morning and 176.0 s in the evening.
 All three layouts completed all 1,797 trips in each band.
 The mean of the three seed p95 waits was 1,064.0 s in the morning and 463.4 s in the evening on all layouts.
 
+## Combined Bank and shorter-station layout
+
+The native generator trial adds 40 m at Bank and shortens the approaches at Queensbury, Balham, and Chalk Farm by 10 m each.
+The measured rectangles gain about 4,921 m² at Bank and save 3,654 m² elsewhere, a net increase of about 1,267 m².
+The separate Wharf trial adds 60 m at Waterloo, about 7,486 m².
+
+The combined layout drained all 6,282 parties across 27 matched schedules.
+Each p95 below is the mean of the three seed p95 values.
+
+| Load | Mean wait, current / combined (s) | p95 wait, current / combined (s) |
+| --- | ---: | ---: |
+| Bank, alternating arrivals and departures | 378.4 / 343.7 | 1,206.5 / 1,057.7 |
+| Queensbury departure burst | 1,180.0 / 1,178.2 | 1,562.6 / 1,551.8 |
+| Balham departure burst | 801.1 / 793.0 | 1,142.5 / 1,126.4 |
+| Chalk Farm departure burst | 661.3 / 661.3 | 1,093.3 / 1,093.6 |
+| City morning profile | 317.3 / 315.8 | 1,064.0 / 1,063.4 |
+| City evening profile | 176.0 / 177.8 | 463.4 / 470.3 |
+
+At Bank, mean order-to-alight time fell from 1,881.4 to 1,692.3 s.
+The previously failing incident branch cleared all 12 emergencies within the deadline.
+The longest took 141.6 s, compared with 767.7 s on the local default.
+
 ## Reproduce a screen
 
 The [per-schedule measurements](../measurements/station-admission.csv) include the passenger counts, wait and journey times, and stopped feeder-head samples on each road.
@@ -221,6 +281,15 @@ go run ./cmd/scenario -preset london-full -output "$dir/default.json"
 go run ./cmd/scenario -preset london-full -express wharf -output "$dir/wharf.json"
 python3 tools/londonfull/station_footprint.py "$dir/default.json" "$dir/default.json" \
     entry-buffer "$dir/buffer.json" --stations 940GZZLUWLO --buffer-meters 40
+```
+
+To generate the combined station layout for the schedule screen, apply both changes in sequence.
+
+```sh
+python3 tools/londonfull/station_footprint.py "$dir/default.json" "$dir/default.json" \
+    shorter-access "$dir/shorter.json" --stations 940GZZLUQBY,940GZZLUBLM,940GZZLUCFM
+python3 tools/londonfull/station_footprint.py "$dir/shorter.json" "$dir/shorter.json" \
+    entry-buffer "$dir/combined.json" --stations 940GZZLUBNK --buffer-meters 40
 ```
 
 In a temporary checkout, apply the three patches in order.
@@ -245,6 +314,7 @@ The default samples separation, the simulation contract, and order accounting ev
 Use `STUDY_EVERY_TICK=1` to check each tick, including the independent body oracle.
 With the arrival-path speed rules, this also checks a physical restore of the first linked follower on a focus approach.
 For alternating incoming and outgoing parties, set `STUDY_MIXED=1`, use `-pattern hub-burst`, and set `-request-every 4s`.
+At Stratford, use `STUDY_FOCUS=940GZZLUSTD` and compare `control` with `arrival-empties` on the exported default.
 The compare command writes passenger outcomes to standard output and station counters to standard error.
 Match them by schedule ID, load pattern, and seed.
 A head-blocker count includes only the first refused resource for the stopped lead pod on each road at each one-second sample.
@@ -262,6 +332,18 @@ To compare the two Bank layouts, generate each from the exported default with `-
 Use `entry-buffer --buffer-meters 40` or `extra-row`, putting the output path after the layout name as in the Waterloo example.
 Set `STUDY_LOCAL_PROJECT` to the resulting project file in the branch command.
 The driver runs the reference and incident traffic on that geometry.
+To reproduce the circular wait, run the comparison on the three-berth project.
+
+```sh
+STUDY_BLOCKER_TRACE=1 STUDY_MIXED=1 STUDY_FOCUS=940GZZLUBNK \
+    go run ./cmd/compare -project "$dir/bank-third.json" -focus 940GZZLUBNK \
+    -pattern hub-burst -burst-size 3 -request-every 4s -arrivals-for 15m -duration 3h \
+    -stop-when-drained -platoon-policies virtual -workers 1 -seeds 1 -format csv
+```
+
+Each trace line gives the refused resource and its owner.
+A repeated owner closes the cycle.
+
 For the Wharf comparison, use a Wharf project with the Waterloo entry extension and select the six-hour seed.
 
 ```sh
