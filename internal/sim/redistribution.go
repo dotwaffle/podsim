@@ -2,7 +2,9 @@ package sim
 
 import (
 	"errors"
+	"maps"
 	"math"
+	"slices"
 )
 
 // redistributionCooldownTicks is the time after a rebalancing move ends
@@ -18,7 +20,8 @@ func (s *Simulation) SetDemandWeights(weights map[string]float64) error {
 	}
 	cloned := make(map[string]float64, len(weights))
 	total := 0.0
-	for stationID, weight := range weights {
+	for _, stationID := range slices.Sorted(maps.Keys(weights)) {
+		weight := weights[stationID]
 		station, ok := s.station(stationID)
 		if !ok || station.ParkingOnly {
 			return errors.New("demand weights require passenger stations")

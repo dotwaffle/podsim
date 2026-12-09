@@ -3,6 +3,7 @@ package sim
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -65,6 +66,20 @@ func (s *Simulation) StartDemo() error {
 		return err
 	}
 	candidate.initial, candidate.monitor = s.initial, s.monitor
+	candidate.platooningState = s.platooningState
+	candidate.orderContract = s.orderContract
+	candidate.expressServices = maps.Clone(s.expressServices)
+	candidate.sharedRidePartyLimit = s.sharedRidePartyLimit
+	candidate.sharedRideMode = s.sharedRideMode
+	candidate.sharedRideMaxStops = s.sharedRideMaxStops
+	candidate.onboardPickups = s.onboardPickups
+	candidate.finishingPodWait = s.finishingPodWait
+	if s.pickupSwaps != nil && s.pickupSwaps.enabled {
+		candidate.pickupSwaps = &pickupSwapController{enabled: true, right: 1, cooldown: make(map[string]int64)}
+	}
+	if s.motion != nil {
+		candidate.motion = &motionRecorder{}
+	}
 	// The incident serial only increases in a generation.
 	candidate.incidentSerial, candidate.incidentGeneration = s.incidentSerial, s.incidentGeneration
 	*s = *candidate

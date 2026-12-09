@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"maps"
 	"math"
 	"slices"
 )
@@ -66,6 +67,7 @@ func (s *Simulation) swapPickups() {
 		return
 	}
 	c.nextTick = s.tick + TicksPerSecond
+	maps.DeleteFunc(c.cooldown, func(_ string, until int64) bool { return until <= s.tick })
 	n := len(s.vehicles)
 	if n < 2 || len(s.waiting) == 0 {
 		return

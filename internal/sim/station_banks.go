@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -206,7 +207,7 @@ func (b *bankBuild) addThroughLanes(stationID string, bank StationBank, topology
 func (b *bankBuild) claimLocal(topology *bankTopology) error {
 	index := b.index
 	owner := len(index.banks)
-	for lane := range topology.local {
+	for _, lane := range slices.Sorted(maps.Keys(topology.local)) {
 		if index.lanes[lane] >= 0 {
 			return fmt.Errorf("lane %q belongs to multiple banks", b.n.Lanes[lane].ID)
 		}

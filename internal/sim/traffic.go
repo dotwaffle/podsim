@@ -587,6 +587,14 @@ func (s *Simulation) setVehicleRoute(v *vehicle, route []Lane) {
 	v.blocks, v.routeLengths = s.routeBlocks(route)
 	v.blockStarts = indexBlockStarts(&v.blocks, len(route))
 	v.terminal = terminalCheck{}
+	if v.Pod.Activity == Traveling && len(route) > 0 && v.blocks.len() > 0 &&
+		(v.Pod.LaneID == "" || !slices.ContainsFunc(route, func(l Lane) bool { return l.ID == v.Pod.LaneID })) {
+		idx := min(max(0, v.blockIndex), v.blocks.len()-1)
+		lane := v.blocks.find(idx, &v.blocks.cursors[podCursor]).lane
+		v.Pod.LaneID = v.blocks.route[lane].ID
+		v.Pod.LaneDistance = v.distance - v.blocks.lanes[lane].start
+		v.Pod.Position = s.lanePosition(v.blocks.lanes[lane].geometry, &v.blocks.route[lane], v.Pod.LaneDistance)
+	}
 }
 
 func indexBlockStarts(blocks *blockList, capacity int) map[string]int {
