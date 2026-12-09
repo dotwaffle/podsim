@@ -1,7 +1,8 @@
 # Station layout controls
 
 Select a station in the editor to show its layout controls.
-The controls support straight rectangular berth chains, including generated London and scale100 stations.
+The controls support straight rectangular berth chains, including generated scale100, LondonCentral, and straight LondonFull stations.
+In the local LondonFull default (`london-full:shared-compact`), 287 of the 309 passenger stations use paired curved approaches and require manual node editing.
 They derive dimensions from the node coordinates already in the project.
 They do not add project fields or change default geometry.
 

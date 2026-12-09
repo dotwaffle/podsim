@@ -12,7 +12,7 @@ Keep this file short, and point to other documents instead of copying them.
 - [docs/protocol.md](docs/protocol.md): the client protocol.
 - [PROJECT_BRIEF.md](PROJECT_BRIEF.md): the current product goals and architecture.
   Git history keeps the earlier plans and status notes.
-- The contract documents in `docs/contracts/`.
+- The contract documents in `docs/contracts/` (see [docs/contracts/README.md](docs/contracts/README.md) for the index of active and closed proposals).
   An approved contract is binding.
 
 ## Layout
@@ -20,7 +20,7 @@ Keep this file short, and point to other documents instead of copying them.
 - `internal/sim`: the deterministic simulation.
   It has no display or I/O dependencies.
 - `internal/session`: the shared session, the saved state, the stream codec, and the HTTP state.
-- `internal/statestore`: the saved-state store in gocloud.dev blob storage.
+- `internal/statestore`: the saved-state store using standard library local file I/O.
   `podsim.wasm` must not link it.
 - `internal/project`: the project format and its limits.
 - `internal/remote` and `internal/view`: the presentation client.

@@ -3,7 +3,7 @@
 LondonCentral (`london-central`) maps the central London Underground topology onto a PRT network.
 Pods use the guideways as independent vehicles.
 The preset does not simulate Underground trains or service patterns.
-[LondonFull](london-full.md) extends the source boundary to all 269 normalized Tube sites.
+[LondonFull](london-full.md) extends the source boundary to 269 normalized Tube sites plus 40 DLR sites (309 passenger sites).
 Historical London measurements refer to this central preset.
 Its topology and demand data remain unchanged after the rename.
 

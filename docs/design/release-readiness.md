@@ -76,7 +76,7 @@ Car runs refuse a project with the Express marker.
 The container build covers the server, not the car CLI.
 
 Browser performance work closed with rejection.
-The incident redesign has stages 1 to 3 and stage 7, and the stage 7 soak has not run.
+The incident redesign has stages 1 to 3 and stage 7, and its amendment A19 release soak passed on 2026-11-20 (see the [stage 7 contract](../contracts/incident-stage7-contract-proposal.md)).
 Maximum Express costs limit responsive operating claims within the opt-in qualification.
 Forecast and archived service failures still block experimental adoption and capacity claims.
 No acceptance waiver follows from a successful build or a passing Check.

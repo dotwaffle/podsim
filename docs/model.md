@@ -24,7 +24,7 @@ The [selected service screen](design/experimental-adoption.md#rejected-candidate
 ## Vehicle classes
 
 Each pod has a class, which sets how many passengers it carries and how much room it needs.
-A project that names no class gets Legacy pods, and the London presets use Compact pods.
+A project that names no class gets Legacy pods; `london-central` and plain `london-full` (`-express none`) use Compact pods, and default `london-full` (`london-full:shared-compact`) runs 327 Compact pods and 16 Express pods.
 
 | Class | Seats | Standee places | Largest new party | Body length | Large class |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -279,10 +279,10 @@ Pods of a large class and pods with an emergency do not coast.
 A virtual platoon lets a slow pod in a queue follow the pod ahead at a short gap and share its track cells.
 The project setting `platoonLimit` turns platoons on, with a value from 2 to 4 for the largest number of pods in one platoon.
 A value of 0, or no value, turns platoons off, and the **Platoons** field of the editor sets it.
-The compare command does not read this setting, and it uses `-platoon-policies`, where the `virtual` policy has a limit of 4 pods.
+The compare command inherits `platoonLimit` from `-project` when `-platoon-policies` is omitted, or overrides it with `-platoon-policies`, where the `virtual` policy uses a limit of 4 pods.
 
 A link needs a run of lanes that both routes share, starting at the lane of the follower.
-A mainline link needs shared succeeding lanes, and each route must have one speed limit.
+A mainline link needs shared succeeding lanes and works across mixed-speed routes because `speedBeforeLane` brakes each pod smoothly ahead of lower-speed lanes.
 A run can hold the entry lane of a station when both pods go to a berth of that station.
 No run of such a pair continues past the entry node of that station, and no run starts on an entry lane.
 A lane after the entry node of the destination station of either pod, and the entry lane of a station that is not the destination of both pods, never join a run.
@@ -310,7 +310,7 @@ After the last cell that it can share, the follower waits until the pods ahead p
 A link also drains when platooning stops, when one of its pods stops traveling, or when a different pod comes between the two pods.
 
 A saved state keeps each link in the `platoon` field of the follower, with the predecessor, the run as indexes into the two saved routes, the turn, and whether the link drains.
-The restore checks the run, the turn, the speed limits, and the clearance against the network and the pods, and it does not plan the link again.
+The restore checks the run, the turn, and the clearance against the network and the pods, and it does not plan the link again.
 It also checks the stop points, as when a link forms.
 The stop point of the follower must be at least the clearance behind the stop point of its predecessor.
 When this check fails, the whole save restores as before saved-state version 13, with each pod at rest.
@@ -357,7 +357,7 @@ Compact bays are angled parking places for Compact pods, which fit more berths i
 Only one pod at a time moves on the lanes of a group, so the bays hold pods in little space but serve them slowly.
 One visit holds the aisle for about 30 to 43 seconds.
 Use a Compact station only where its demand share times the order rate is below about 0.7 trip ends per minute (see [LondonFull Compact stations](london-full.md#compact-stations)).
-The London presets put these bays at 7 or 8 stations by default, each of their pods is Compact, and the `-compact-stations` flag of the scenario command sets the stations.
+The London presets put these bays at 7 or 8 stations by default (`london-central` runs only Compact pods, while default `london-full` runs Compact and Express pods), and the `-compact-stations` flag of the scenario command sets the stations.
 
 The optional network member `maneuverGroups` defines the bays.
 Each group has an `id`, a `stationID`, and the `laneIDs`, `berthIDs`, and `reverseLaneIDs` of the group.

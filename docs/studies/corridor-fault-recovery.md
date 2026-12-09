@@ -1,4 +1,4 @@
-# Express service after a Waterloo–Bank pod fault
+# Express service after a Waterloo-to-Bank pod fault
 
 A ten-minute fault on the shared Waterloo-to-Bank lane cost 32 Express trips on seed 3 and 25 on seed 4 by the one-hour cutoff.
 In both cases the repaired pod was the first Express pod to reach Bank's corridor entrance road after clearance.
@@ -105,7 +105,7 @@ The [crossing measurements](../measurements/bank-reserve-crossings.csv) record e
 Each case runs the current `london-full:shared-compact` layout for one simulated hour.
 No other faults or emergencies start.
 The driver prepares the entire offer schedule before moving the first pod.
-It offers ten ordinary trips per minute from the AM peak profile and uses the release driver's Waterloo–Bank Express party sizes, directions, and intervals.
+It offers ten ordinary trips per minute from the AM peak profile and uses the release driver's Waterloo-to-Bank Express party sizes, directions, and intervals.
 Offers continue through the fault and recovery.
 
 From minute ten, the control watches occupied Express pods boarding at Waterloo.

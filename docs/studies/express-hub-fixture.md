@@ -341,12 +341,12 @@ The two counts in each hub timing cell are whole parties boarded and completed.
 
 | Policies | Seed | First to last departure sample s | First hub boarding s | First hub completion s | First zero parking sample min | Occupancy increases | Express parties completed 0 to 60 | Express passengers completed 0 to 60 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| off | 1 | 14.0–182.0 | 562.6 | 781.1 | 4.00 | [] | 190 | 1859 |
-| off | 2 | 1.0–176.0 | 549.3 | 773.1 | 3.00 | [] | 205 | 1856 |
-| off | 3 | 26.0–191.0 | 574.8 | 793.2 | 4.00 | [] | 196 | 1830 |
-| on | 1 | 14.0–182.0 | 562.6 | 781.1 | 4.00 | [] | 187 | 1839 |
-| on | 2 | 1.0–176.0 | 549.3 | 773.1 | 3.00 | [] | 205 | 1852 |
-| on | 3 | 26.0–191.0 | 574.8 | 793.2 | 4.00 | [] | 195 | 1828 |
+| off | 1 | 14.0 to 182.0 | 562.6 | 781.1 | 4.00 | [] | 190 | 1859 |
+| off | 2 | 1.0 to 176.0 | 549.3 | 773.1 | 3.00 | [] | 205 | 1856 |
+| off | 3 | 26.0 to 191.0 | 574.8 | 793.2 | 4.00 | [] | 196 | 1830 |
+| on | 1 | 14.0 to 182.0 | 562.6 | 781.1 | 4.00 | [] | 187 | 1839 |
+| on | 2 | 1.0 to 176.0 | 549.3 | 773.1 | 3.00 | [] | 205 | 1852 |
+| on | 3 | 26.0 to 191.0 | 574.8 | 793.2 | 4.00 | [] | 195 | 1828 |
 
 The motion table reports step and oracle time over the full hour.
 The logs do not split these timers at minute 20, so startup and late step or oracle times cannot be computed separately.

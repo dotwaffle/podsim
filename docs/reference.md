@@ -253,10 +253,9 @@ The command gives the policy no configured rate, so the rate gate reads the mean
 At the first skipped arrival, the command turns the policy off for the rest of the arm.
 See [qualification results](studies/qualification.md#guarded-positioning-in-the-london-sweep).
 
-The command uses its own policy flags, and it ignores these members of the input project: `redistribution`, `pickupReassignment`, `generatedOrderConsent`, `generatedExpress`, `sharedRidePartyLimit`, `sharedRideMode`, `sharedRideMaxStops`, `onboardPickups`, and `platoonLimit`.
-The flags `-redistribution-policies`, `-pickup-reassignment`, `-sharing-consent`, `-sharing-limits`, `-sharing-modes`, `-sharing-max-stops`, `-onboard-pickups`, and `-platoon-policies` set these values for each arm.
-With no sharing or platoon flags, each arm runs with one party for each pod, no onboard pickups, and no platoons.
-With no policy flags, it runs redistribution and pickup reassignment on, as the presets do.
+When `-project` is given, the command inherits unset policy flags (`redistribution`, `pickupReassignment`, `generatedOrderConsent`, `sharedRidePartyLimit`, `sharedRideMode`, `sharedRideMaxStops`, `onboardPickups`, and `platoonLimit`) from the input project without adding optional report columns, while still ignoring `generatedExpress`.
+Explicit `-redistribution-policies`, `-pickup-reassignment`, `-sharing-consent`, `-sharing-limits`, `-sharing-modes`, `-sharing-max-stops`, `-onboard-pickups`, and `-platoon-policies` flags override the project settings.
+Without `-project` or explicit policy flags, each arm runs with one party for each pod, no onboard pickups, no platoons, and redistribution and pickup reassignment on, as the presets do.
 It keeps `faults` and `emergencies`.
 An arm of a project with a rate has both operations on and runs the samplers, from the seed of the arm, so arms with one seed get one event schedule.
 An interrupted order is terminal and it is not served, so it does not count as remaining or as completed.
@@ -353,7 +352,7 @@ If that fleet includes Express pods, the command uses their physical profiles an
 
 The command makes the `express` form in memory and checks it with the project validation.
 A project that fails this check stops the command with the validation error.
-`compact-station` fails on its Compact bays, and `london-central` and `london-full` fail on their depots.
+`compact-station` fails on its Compact bays, `london-central` and plain `london-full` (`-express none`) fail on their depots, and default `london-full` (`shared-compact`) is refused on `plain` first because its fleet includes Express pods.
 
 | Refused combination | Reason |
 | --- | --- |
@@ -378,8 +377,8 @@ See [Express against plain](studies/express-standees.md#express-against-plain) f
 `go run ./cmd/compare screen` runs the screen of the [Express London adoption screen proposal](contracts/express-london-adoption-screen-proposal.md).
 It has its own flags, and it refuses the other flags of the command.
 It runs `LF` (`london-full`), `D0` (`london-full:dedicated` without its Express pods, its Express services, and its order contract), and `D` (`london-full:dedicated`) on the same offered events.
-It can also run `S` (`london-full:shared`) and `W` (`london-full:wharf`), and `S0` and `W0`, which are `S` and `W` without their Express pods, Express services, and order contract.
-The report compares each other arm with `LF`, `S` with `S0` and with `D`, and `W` with `W0` and with `S`.
+It can also run `S` (`london-full:shared`), `SC` (`london-full:shared-compact`), and `W` (`london-full:wharf`), and `S0`, `SC0`, and `W0`, which are `S`, `SC`, and `W` without their Express pods, Express services, and order contract.
+The report compares each other arm with `LF`, `S` with `S0` and with `D`, `SC` with `SC0` and with `S`, and `W` with `W0` and with `S`.
 Only the pair of `D` and `LF` decides the result.
 Each arm also has measures with no gate: the hub passengers and parties of each direction of each line, the waits, the queue, the empty distance, and the time of Compact pods blocked by Express and by Compact pods.
 A pair has the changes of the matched background waits.
@@ -388,7 +387,7 @@ A pair has the changes of the matched background waits.
 | --- | --- | --- |
 | `-seeds` | `1,2,3` | The seeds, at most 100. |
 | `-bands` | `busy,quiet` | The LondonFull bands. `busy` and `quiet` select the bands with the most and the fewest observed journeys a minute. |
-| `-configs` | `LF,D0,D` | The configurations, from `LF`, `D0`, `D`, `S0`, `S`, `W0`, and `W`. |
+| `-configs` | `LF,D0,D` | The configurations, from `LF`, `D0`, `D`, `S0`, `S`, `SC0`, `SC`, `W0`, and `W`. |
 | `-arrivals` | `2h` | The simulated time with offered events. |
 | `-clear` | `2h` | The longest simulated time after the arrivals. A run stops when every accepted order is terminal. |
 | `-background-per-minute` | 0 | The background requests a minute. 0 uses the rate of the LondonFull preset. |
@@ -549,7 +548,7 @@ See [qualification results](studies/qualification.md) for safety checks, perform
 
 The `-express` flag selects the Express variant of `london-full`, and it applies to no other preset.
 The documents name a variant as `london-full:<variant>`, which is also its key in the tests.
-`PODSIM_SOAK_PRESETS` accepts the keys `london-full:dedicated`, `london-full:shared`, and `london-full:wharf` (see [incident soak](operations.md#incident-soak)).
+`PODSIM_SOAK_PRESETS` accepts the keys `london-full:dedicated`, `london-full:shared`, `london-full:shared-compact`, and `london-full:wharf` (see [incident soak](operations.md#incident-soak)).
 The scenario command and the editor load shared-track Express when you select LondonFull.
 Capacity flags select the plain network when you omit `-express`.
 An explicit Express variant other than `none` refuses capacity flags.
@@ -557,7 +556,7 @@ An explicit Express variant other than `none` refuses capacity flags.
 | `-express` | Key | Network | Pods |
 | --- | --- | --- | --- |
 | `none` | `london-full` | LondonFull. | 327 Compact |
-| `shared-compact` (local default) | `london-full:shared-compact` | Paired curves at 287 ordinary stations on the Waterloo to Bank shared network. Bank has a 40 m longer approach. [Desktop qualification is pending](studies/shared-compact-qualification.md). | 327 Compact, 16 Express |
+| `shared-compact` (local default) | `london-full:shared-compact` | Paired curves at 287 ordinary stations on the Waterloo to Bank shared network, +40 m approach at Bank, and 10 m shorter access roads at Harrow-on-the-Hill, Battersea Power Station, Queensbury, Balham, and Chalk Farm. Server checks passed; [desktop Chrome review is pending](studies/shared-compact-qualification.md). | 327 Compact, 16 Express |
 | `shared` | `london-full:shared` | LondonFull Shared Express: LondonFull with Express on the link 100 track between Waterloo and Bank, shared with Compact pods, and Express parking beside Waterloo. | 327 Compact, 16 Express |
 | `wharf` | `london-full:wharf` | LondonFull Shared Express Wharf: `shared` with a second Express pair on shared track, London Bridge and Canary Wharf, and a second Express parking beside London Bridge. | 327 Compact, 32 Express |
 | `hubs` | `london-full:hubs` | Original Wharf layout with Express pairs on shared track between London Bridge and Waterloo, and between Waterloo and Canary Wharf. | 327 Compact, 32 Express |
@@ -604,6 +603,11 @@ In a study of three seeds of 12 simulated hours each at the preset demand, with 
 Only the comparison and qualification tools use this fixture.
 The [qualification proposal](contracts/express-london-qualification-proposal.md) gives its status.
 
+The `london-full:shared-compact` variant is the local default of `cmd/scenario -preset london-full` and the editor's LondonFull preset.
+It builds on `london-full:shared` by pairing curved approaches at 287 of the 309 ordinary stations, extending Bank's approach by 40 m, and shortening access roads by 10 m at Harrow-on-the-Hill, Battersea Power Station, Queensbury, Balham, and Chalk Farm.
+The network has 4,498 nodes, 7,797 lanes, and 343 pods (327 Compact and 16 Express).
+It passed all nine incident branches, both six-hour release seeds, the one-hour CI soak, server cost, and isolated tick timing; only the [desktop Chrome check](studies/shared-compact-qualification.md) is pending.
+
 The `london-full:shared` variant is decision D11 of the [shape clearance](design/shape-clearance.md) design, and its build is in the [shared-track design](design/shared-track-preset.md).
 It keeps D and adds a second Express project under the `express-v1` order contract.
 Its Express pods run on the lanes of link 100 between Waterloo and Bank, on the four hub roads of that route, and on the access, berth, and junction lanes of the two hubs, all shared with Legacy and Compact pods.
@@ -630,7 +634,7 @@ It adds two Express services between London Bridge and Canary Wharf, on links 08
 Waterloo has a 60 m longer approach.
 The roads of the two new hubs are straight, except `940GZZLULNB-road-out-01`, which is curved.
 The two pairs share no Express route.
-The variant is opt-in and is not qualified.
+The variant is opt-in; its adopted +60 m Waterloo layout passed HX7 and HX10 to HX12 in the [station admission reruns](studies/station-admission.md#branch-and-ci-checks), with desktop Chrome review pending (see the [wharf qualification](contracts/express-wharf-qualification-proposal.md)).
 
 The `london-full:hubs` variant adds decision HB-D19 C of the hubs design to the original Wharf layout.
 It adds four Express services: between London Bridge and Waterloo through Southwark on links 280 and 350, and between Waterloo and Canary Wharf on these links and the links of the wharf pair.

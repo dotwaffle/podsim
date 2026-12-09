@@ -491,8 +491,9 @@ When the editor loads such a project, it gives each of these lanes a station ID 
 
 #### Generated station layouts
 
-The controls for a generated London or scale100 station change its layout as a whole.
-Select the station to change its berth pitch, entry and exit spacing, or approach setback, then select **Preview in draft** to update the map with one undo step.
+The controls for a generated London or scale100 station change straight rectangular berth chains as a whole.
+In the local LondonFull default (`london-full:shared-compact`), 287 of the 309 passenger stations use paired curved approaches, so those stations keep manual node editing.
+Select a supported station to change its berth pitch, entry and exit spacing, or approach setback, then select **Preview in draft** to update the map with one undo step.
 The controls keep the mainline throat fixed and keep the nodes, lanes, berths, and fleet placements of the station.
 Unsupported layouts keep manual node editing.
 See [station layout controls](station-layout-editor.md) for the limits and validation.
@@ -502,7 +503,7 @@ On a station with banks, select a bank first, and the controls change only that 
 
 **Add physical berth** and **Remove** work in two ways, depending on the shape of the station.
 A berth chain is a station where each berth row has an arrival node, a berth node, and a departure node.
-A generated London or scale100 station is a berth chain, except a London depot or Compact station.
+A generated London or scale100 station is a berth chain, except a London depot, a Compact station, or a paired curved station in `london-full:shared-compact`.
 
 On a station that is not a berth chain, such as one that the editor made, a new berth goes 30 m past the last berth.
 It sits on the station axis, across the entry-exit line, on the side of the other berths, and it gets a lane from the station entry and a lane to the station exit.
@@ -793,8 +794,8 @@ When it is on a message, it goes to the first of these that exists after the run
 
 The **London preset** menu loads LondonCentral or LondonFull into the draft.
 LondonFull includes Waterloo to Bank Express in both directions on shared track.
-The local default uses paired approaches at 287 smaller stations.
-The local default failed the incident progress gate, and its desktop Chrome check is pending.
+The local default uses paired approaches at 287 smaller stations, extends Bank's approach by 40 m, and shortens access roads by 10 m at five stations.
+It passed all nine incident branches, both six-hour release seeds, the one-hour CI soak, server cost, and isolated tick timing; only its desktop Chrome check is pending.
 See the [local default qualification record](studies/shared-compact-qualification.md).
 Use `-preset london-full -express shared` in the scenario command to generate the qualified layout.
 The server generates the project when you select it, and this takes a few seconds for LondonFull.

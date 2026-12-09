@@ -167,8 +167,8 @@ The setting removes the backend-scheme mismatch identified in the local proxy au
 ## Session state
 
 The `-state` option keeps the shared session across server restarts.
-Its value is a bucket URL.
-This server build has only the `file://` driver.
+Its value is a `file://` URL backed by standard library local file I/O.
+This server build accepts only the `file://` scheme.
 Without `-state`, the server does not save or read a session state.
 The saved state holds the last command sequence of each client, but not the save points or the command receipts.
 A restart clears those.
@@ -232,6 +232,7 @@ At most one command save waits for an earlier save.
 Another command save that comes during this wait uses the result of the waiting save, because that save copies the state after the command.
 When the time of a save ends before the save encodes the state, the save stops and does not write.
 This counts as a failed save.
+The HTTP server uses a 60-second write timeout so large state or preset replies finish over slow links, while a command save waits at most 2 seconds.
 The Go client of the simulation view sends an exact retry when it gets no reply in 3 seconds.
 The shorter save time lets the reply come before the retry.
 An exact retry of a project apply, or of a rewind that restored a project, also makes a command save before its reply.
@@ -706,7 +707,7 @@ These values are from one server that runs the default project, with 20 MiB of r
 | Request | JSON | Time | Peak resident memory |
 | --- | --- | --- | --- |
 | `london-central` | 1.2 MB | 0.4 to 0.6 s | 35 to 43 MiB |
-| `london-full` | 5.7 MB | 2.2 to 3.7 s | 89 to 101 MiB |
+| `london-full` (plain `5,740` nodes / `9,024` lanes; default `shared-compact` has `4,498` nodes / `7,797` lanes) | 5.7 MB | 2.2 to 3.7 s | 89 to 101 MiB |
 | `project` apply of `london-full` | 5.7 MB | 1.7 s | 120 MiB |
 
 On a quiet session, about 58 MiB of anonymous memory stayed resident for at least 60 s after a `london-full` reply, because no collection ran.
@@ -780,6 +781,7 @@ Stream pressure recovery reports aggregate `podsim.stream.pressure_sheds` and `p
 The first counts canceled writer leases.
 The second reports the single compressed encoding waiting for admission.
 
+`podsim.http.sheds` is a counter of HTTP 503 replies sent when an admission limit was full (stream connections, HTTP state slots, large command bodies, or preset generation).
 `podsim.checkpoint.retained` is the number of save points in memory.
 Compare it with the runtime memory metrics to see the memory that save points use.
 A reset, a demo, a project apply, or a rewind can decrease `podsim.simulation.tick`, `podsim.journey.submitted`, `podsim.journey.completed`, `podsim.orders.interrupted`, `podsim.travel.passenger.distance`, `podsim.travel.empty.distance`, and the `podsim.incident.*` gauges.
@@ -795,6 +797,7 @@ A restored session keeps their saved values.
 With `-state`, the server also reports the saves of the session state.
 Without `-state`, these metrics do not exist.
 `podsim.state.saves` is a counter of the saves by `result`, `ok` or `error`.
+`podsim.command.unsaved_replies` is a counter of command replies sent with `stateSaved` false.
 `podsim.state.size` is the compressed size in bytes of the last good save.
 It has no value before the first good save.
 `podsim.state.enabled` is 1 while the server saves the session state, and 0 when saving is off.
@@ -811,11 +814,7 @@ The server turns saving off at startup when it cannot read the saved state or ca
 A restart then loses the changes after the start.
 The `Read saved session state` or `Move rejected session state` log record gives the cause.
 
-The state store uses the gocloud.dev blob package, which also sends spans and metrics through the same providers.
-The server keeps them on.
-The spans have names such as `gocloud.dev/blob.NewWriter`.
-The metrics are `gocloud.dev/blob/latency` in milliseconds, and `gocloud.dev/blob/bytes_read` and `gocloud.dev/blob/bytes_written` in bytes.
-
+The state store uses standard library local file I/O and emits no third-party blob spans or metrics.
 The server flushes both providers during graceful shutdown.
 An endpoint that is not a valid URL does not stop startup.
 The exporter logs a `parse url` error and ignores that value.
@@ -1110,7 +1109,7 @@ The checks run at the stride of amendment A10: the full check runs at each simul
 Use `mise run soak:full` before a release tag.
 After a change to dispatch, routing, or the fault and emergency state machines, use `mise run soak` and `mise run qualify`, which runs `TestIncidentSoakCI`.
 The CI soak runs one seed for one simulated hour on `rail-hub`, `london-full:dedicated`, `london-full:shared`, `london-full:shared-compact`, and `london-full:wharf`, with the full check at each tick.
-The `soak:full` task runs 2 seeds of 6 simulated hours (amendment A19) with the full check at each tick, on `rail-hub`, `london-central`, `london-full:dedicated`, and `london-full:shared` unless `PODSIM_SOAK_PRESETS` names others.
+The `soak:full` task runs 2 seeds of 6 simulated hours (amendment A19) with the full check at each tick, on `rail-hub`, `london-central`, `london-full:dedicated`, `london-full:shared`, `london-full:shared-compact`, and `london-full:wharf` unless `PODSIM_SOAK_PRESETS` names others.
 On `london-central` and the LondonFull Express variants, it runs no platoon arm, because these projects already set the platoon limit of those arms.
 On each project, each check of the soak also runs the D6 oracle of the [shape clearance](design/shape-clearance.md) design, so it runs at each tick.
 This run keeps the wall limit of 2 hours.

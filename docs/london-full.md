@@ -18,9 +18,9 @@ The output can then be supplied to `serve -project` or opened in the editor.
 The command and the editor load `LondonFull Shared Express (paired berths)`, with bidirectional Waterloo to Bank service on shared track.
 The 287 ordinary stations with two or three berths use paired curved approaches.
 The [station footprint study](studies/station-footprint.md) covers the paired approaches.
-At Harrow-on-the-Hill and Battersea Power Station, the station core sits 10 meters closer to the junction to shorten the access roads.
-Together these changes save about 1,831 m² of track footprint across the two sites (see the [access road comparison](studies/station-operations.md)).
-Full Express qualification is pending for this geometry.
+Five stations sit 10 meters closer to their junctions to shorten access roads: Harrow-on-the-Hill, Battersea Power Station, Queensbury, Balham, and Chalk Farm.
+The first two saved about 1,831 m² of track footprint across those two sites (see the [access road comparison](studies/station-operations.md)), and the remaining three were added with Bank's 40 m approach extension in the [station admission study](studies/station-admission.md).
+The local default passed all server-side qualification and incident checks; only its desktop Chrome check is pending.
 The public `-express` choices are `shared-compact` (default), `shared`, `none`, `wharf`, and `hubs`.
 The capacity studies on this page use the plain network, available with `-express none`.
 This page names a variant `london-full:<variant>`, for example `london-full:shared` for `-preset london-full -express shared` (see [presets](reference.md#presets)).
@@ -67,7 +67,7 @@ The converter and provenance retain exact totals before rounding.
 
 The local default has 343 pods, 734 passenger berths, 52 parking berths, 4,498 nodes, and 7,797 lanes.
 Bank has 40 m more track between its entry and berth rows.
-Queensbury, Balham, and Chalk Farm each have 10 m shorter access roads.
+Harrow-on-the-Hill, Battersea Power Station, Queensbury, Balham, and Chalk Farm each have 10 m shorter access roads.
 The plain network used in the capacity studies has 327 pods, 770 berths, 5,740 nodes, and 9,024 lanes.
 Each passenger site starts with one pod and two berths.
 A Compact station has four bays in place of its berths.
@@ -146,9 +146,8 @@ LondonCentral and `london-full:dedicated` keep unfilleted roads.
 `london-full:shared` builds on the filleted LondonFull, with straight roads at Waterloo and Bank.
 `-road-fillets=false` gives LondonFull with straight roads, with the network SHA-256 `69baad6a8077b3f22c1e250023b4eaeefba10f1ff9bb0812b773634951d84225` (see [capacity flags](reference.md#capacity-flags)).
 
-A virtual platoon needs one speed limit on its route and on each lane of its destination station (see [virtual platoons](model.md#virtual-platoons)).
-So few platoons form on LondonFull.
-In 60-minute runs at 15 requests per minute, LondonFull with straight roads formed 10, 7, and 4 platoon links on seeds 1, 2, and 3, and the filleted LondonFull formed none.
+Virtual platoons previously required one speed limit across the shared route and destination station, which prevented links from forming on filleted LondonFull runs (0 links in earlier 60-minute runs at 15 requests per minute against 10, 7, and 4 on straight roads).
+Platoon linking now works across mixed-speed routes through `speedBeforeLane` braking (see [virtual platoons](model.md#virtual-platoons)), so virtual platoons form links on filleted LondonFull variants as well.
 
 The maintainer chose the ramp speed after a compare study at 15 requests per minute, with seeds 1 to 6.
 Against the straight roads, the filleted roads drain 6 seeds against 5, with a mean wait 2.83% longer and a mean journey 1.50% longer.

@@ -220,7 +220,7 @@ The new layout passed the emergency and queue gates on this arm.
 It interrupted 119 trips and completed 246 more than the original.
 The peak queue fell by 50, although it took longer to settle after the clear.
 Its reference completed 5,961 trips, with a peak queue of 130 and a mean wait of 322.2 s.
-The other seed, the emergency-only arms, and the release cadence of an independent body check at every incident tick still need to run on this layout before a Wharf rollout.
+At that stage, the other seed, the emergency-only arms, and the release cadence of an independent body check at every incident tick still needed to run before a Wharf rollout (those two-seed six-hour runs later completed and passed below).
 
 ## Shorter roads at three quieter stations
 

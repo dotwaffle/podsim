@@ -307,7 +307,7 @@ The project files are about 15 MB each, so the commands write them to a scratch 
 D=$(mktemp -d)
 go run ./cmd/scenario -preset london-full -output "$D/lf.json"
 go run ./cmd/scenario -preset london-full -wide-stations -road-fillets=false -output "$D/lfw.json"
-go run ./cmd/scenario -preset london-full-shared-express -output "$D/lfs.json"
+go run ./cmd/scenario -preset london-full -express shared -output "$D/lfs.json"
 for f in lf lfw; do
   PODSIM_SHAPE_STUDY="$D/$f.json" go test ./internal/sim -run 'TestShapeClearanceStudy(Routes|Hubs)$' -count=1 -v
 done
@@ -620,7 +620,7 @@ The comb and the Waterloo comb share no Express route, so HB-D11 does not matter
 
 ```sh
 D=$(mktemp -d)
-go run ./cmd/scenario -preset london-full-shared-express -output "$D/lfs.json"
+go run ./cmd/scenario -preset london-full -express shared -output "$D/lfs.json"
 mkdir "$D/fixes"
 PODSIM_HUB_PAIR_STUDY="$D/lfs.json" PODSIM_HUB_PAIR_OUT="$D/fixes" go test ./internal/sim -run TestHubPairStudy -count=1 -v
 PODSIM_HUB_PAIR_LAYOUT="$D/fixes" go test ./internal/scenarios -run TestHubPairStudySites -count=1 -v
@@ -886,7 +886,7 @@ These effects follow from the code and are not measured:
 
 ```sh
 D=$(mktemp -d)
-go run ./cmd/scenario -preset london-full-shared-express-wharf -output "$D/wharf.json"
+go run ./cmd/scenario -preset london-full -express wharf -output "$D/wharf.json"
 mkdir "$D/out"
 PODSIM_BRIDGE_PAIR_STUDY="$D/wharf.json" PODSIM_HUB_PAIR_OUT="$D/out" go test ./internal/sim -run TestBridgePairStudy -count=1 -v
 PODSIM_BRIDGE_PAIR_LAYOUT="$D/out" go test ./internal/scenarios -run TestBridgePairStudyProjects -count=1 -v

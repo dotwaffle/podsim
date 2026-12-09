@@ -430,7 +430,7 @@ The HUD is an original design, and it copies the look of no game.
 
 ### Built
 
-The cabin HUD and the textures are built, and the maintainer has not checked them in Chrome yet.
+The cabin HUD and the textures are built and were accepted in Chrome on 2026-11-15.
 
 The pod model has these screen nodes, after the `eye` node.
 Each node has a translation, a rotation, and a scale, and no mesh.
@@ -497,7 +497,7 @@ Each texture is gray, and the page multiplies it by the color of the surface.
 | `web/textures/fabric.png` | 128 by 128 | 11,476 | The seats. One repeat is 0.25 m. |
 | `web/textures/dash.png` | 128 by 128 | 9,730 | The cabin inside and the dashboard. One repeat is 0.5 m. |
 
-- The four textures have 68,647 bytes, and `web/pod.glb` grew from 85,016 to 117,352 bytes.
+- The four textures have 68,647 bytes, and `web/pod.glb` grew from 85,016 to 117,352 bytes in M4 (later reaching 288,412 bytes after adding opening door parts below).
 - Each part of the model has texture coordinates.
   The glass and the gear have zero coordinates, because Babylon merges only meshes with the same vertex data.
 - The concrete goes once around each pillar, so it has no seam, with the same scale up the pillar.
@@ -519,7 +519,7 @@ The polish is a set of small parts, and each part has a URL switch, so the maint
   The textures of the polish are typed arrays that `web/ride.js` makes at load, and Node tests check them.
 - No part adds per-frame CPU work that grows with the lane count.
   The GPU draws the rail vertices in each frame, as it draws the beams.
-- The counts are for LondonFull, from the topology of the preset in Node.
+- The counts below are from the plain LondonFull topology (`5,740` nodes, `9,024` lanes) in Node before the paired-approach default (`4,498` nodes, `7,797` lanes).
   Before the polish, the page draws 8,220 lanes, 9,045 pieces, and 1,182,064 beam vertices.
 
 | Switch | Part | Cost |
