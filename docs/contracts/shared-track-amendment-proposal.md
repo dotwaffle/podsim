@@ -37,11 +37,15 @@ It also gives the SX qualification rows of the preset, under decision S6-A, and 
 ## Conventions
 
 - Each line reference is for `83330588`.
+
 - Each amendment quotes the current text exactly, in a fenced block, with its lines.
   The replacement text is also in a fenced block, so that a later commit can paste it with its indentation.
+
 - `<date>` is the date of the approval, in the ISO form of the notes, for example 2026-11-17.
   The "Amended through" line uses the long form, for example November 17, 2026.
+
 - The service contract (`:4`) and the standee contract (`:5`) change their "Amended through" line to the approval date.
+
 - The shape clearance design gets this line after `:3`, its status line:
 
   ```markdown
@@ -53,7 +57,9 @@ It also gives the SX qualification rows of the preset, under decision S6-A, and 
   Some targets already sit in a branch of the field: the service contract `:75`, the group physics design `:86` and `:88`, and the standee contract `:313`.
   These amendments replace the text in place.
   Each new sentence in the other targets starts with a condition on the field.
+
 - ST1 states A1 under the field, as each other changed rule.
+
 - Each term has one definition.
   ST1 defines A1 and the support of a body.
   ST3 defines the local front, rule 1, rule 2, the cluster, and the reach bound.

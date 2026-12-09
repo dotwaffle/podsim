@@ -433,43 +433,55 @@ The code changed between the runs, and the harness is a new copy, so compare onl
   It runs a reference hour and a checked hour, each with the clear of 30 minutes.
   Only the checked hour and its clear run the full check and the D6 oracle at each tick.
   The reference hour runs neither.
+
 - On a project that sets `shapeClearance`, each check of the soak driver now also runs the D6 oracle (`LateralBodyCheckForTest`).
   The checks run at each tick, so the D6 oracle runs at each tick.
   The CI case requires at least one run of the D6 oracle for each tick.
   Note of 2026-11-20: the fields are removed, and the soak driver runs the D6 oracle on each project.
+
 - `TestSoakLondonSharedExpressDriver` runs a short soak of the preset with the checks, and requires the same count.
   The task `test:express-shared` runs it.
+
 - The subtest ran once by itself on 2026-11-16, under `nice`, at a host load average of 3.8 to 5.6, and passed in 268 s of wall time.
   The reference run took 32 s for 162,000 ticks.
   The checked run took 228 s, 710 ticks a second, with 162,848 full checks and 162,848 runs of the D6 oracle.
   It had 6 faults, 2 emergencies, 1 save with no demotion, 1 rewind, and no late record.
   The driver accepted 245 hub parties and refused none, the peak load was 20, and one emergency was on a pod with standees.
+
 - The D case took 435 s in its pilot of November 8, 2026, so the qualify job grows by about 270 s at most, because the subtests run in parallel.
+
 - The release soak is `mise run soak:full`, and its default presets now include the preset.
   On the preset, a seed runs `incidents` and `emergencies` with the full check at each tick, and `reference` with no check, each for 6 simulated hours and the clear of 30 minutes.
   This is a per-seed extrapolation from the wall time of the CI case.
   At those rates, a checked arm takes about 990 s and the reference about 140 s, so the arms of one seed take about 35 minutes one after another.
   The task shares 3 run slots across 5 seeds and its other presets, so the wall time of a whole release run is not verified, and it can reach the 2-hour limit of the task with seeds not complete.
+
 - `mise run soak:full` ran on 2026-11-17 on commit `86441b8e`, under `nice`, from 03:00Z, at a host load average of 2.6 at the start and about 13 during the run.
   The 2-hour limit of the task cut it.
   Three seeds finished: seed 1 of D, and seeds 1 and 5 of the preset.
   No seed of `rail-hub` or `london-central` finished, so a whole release run does not fit the limit of the task.
+
 - Seed 1 of the preset failed the Progress gate of the emergency contract in arm `incidents`.
   Record i1.18 on Express pod `express-07` had 611.6 s not blocked by a fault, and the limit is 600 s.
   A run of the arm alone gave the same counts and the same record, so the miss is deterministic.
+
 - A trace of the record shows the cause.
   The record started at 103.6 simulated minutes, on the lane of link 100 toward Bank (about 956 m, limit 14 m/s).
   The pod spent about 508 s on that lane behind other pods ("Pod ahead" and "Junction traffic"), then waited 51 s for a Bank berth ("Berth occupied"), and started to unload at 593 s.
   No fault was on the chain of the pod at any reading, so rule A counts the whole time.
   Two more records of the arm, on Express pods toward Waterloo and toward Bank, ended after 806 s and 840 s in total, with 424 s and 399 s not blocked by a fault, in the same queues on link 100.
+
 - Over 6 simulated hours, the preset is near its queue cap without incidents.
   The queue of the `reference` arm peaked at 166 to 200 across seeds 1 to 5 (the cap is 200), with a mean wait of 384 to 699 s.
   The same arm of D peaked at 84 to 94, with a mean wait of 232 to 280 s.
   The longest record not blocked by a fault was 611.6 s and 525.5 s on the preset (seed 1, `incidents` and `emergencies`), and 208.0 s and 317.2 s on D.
+
 - The release soak of the preset fails until the maintainer decides how to treat the queues of link 100.
+
 - A trace of the record names the pods ahead of it.
   For about 435 s, `express-07` waited behind `express-11` on the lane of link 100.
   The 51 s of "Berth occupied" were the unload and then the boarding of `express-11` at Bank berth 01, a grant that the emergency pod cannot revoke.
+
 - On 2026-11-17, a study ran the `incidents` arm of the preset for seeds 1, 2, and 3, with the full check at each tick, under `nice`, with three runs at a time.
   `base` is `c958b9f6`.
   `promo` adds the queue promotion of section 9.3.1 of the emergency contract.
@@ -491,12 +503,15 @@ The code changed between the runs, and the harness is a new copy, so compare onl
 - Over the three seeds, `base` had 1 late record and 13,171 completed trips, `promo` had none and 13,482, and `both` had 1 and 13,089.
   The late record of `both` was on a pod bound to Waterloo, which waited 446 s in the queue toward Bank while a fault blocked its chain, and about 275 s more after the fault.
   The maintainer chose `promo` and approved section 9.3.1 of the emergency contract on 2026-11-18.
+
 - Three seeds do not qualify the preset.
   The release soak needs the seed count of amendment A19 of the stage 7 contract, so row SX11 stays failed until that soak runs.
+
 - On 2026-11-19, a timing run at `cc8f951f` ran 1 seed of each default preset of `mise run soak:full`, the preset included, on a quiet host.
   It took 51.4 minutes, and each seed passed, with no late record.
   The preset took 3,111 s of run-slot time, the most of the 4 presets, and its `incidents` arm was the longest run, at 1,553 s.
   From this run, the maintainer set the release soak to 2 seeds of each preset in amendment A19 on 2026-11-19.
+
 - `mise run soak:full` ran on 2026-11-19 from 23:53Z, at commit `9cfadfe2`, without `nice`, with the 2-hour limit.
   It finished in 96.9 minutes (5,812 s), with exit status 0, and each of the 8 seeds passed.
   In each of the 2,016 windows of the log, the tick rate by wall time was between 92 and 101 percent of the rate by thread CPU time.
@@ -511,8 +526,11 @@ The code changed between the runs, and the harness is a new copy, so compare onl
   | `emergencies`, seed 2 | 79 | 5,049 | 181 | 390.4 s | 428.0 s | 0 |
 
 - The `incidents` arm of seeds 1 and 2 repeats the `promo` rows of the study above: the same records, trips, mean wait, and longest time.
+
 - On the other presets, the longest record not blocked by a fault was 223.0 s on `london-central`, 442.8 s on `london-full:dedicated`, and 213.6 s on `rail-hub`.
+
 - Row SX11 passes.
+
 - After the London road fillets reached the preset (slice 4 of the fillet proposal), the London soak row passed at `5d0e2e98` in 691 s, and `mise run soak:full` with 2 seeds passed for each preset and seed in 6,373 s.
   The maintainer skipped the timing seed of each preset for this run.
   Section 8.2 of the fillet proposal has the record.

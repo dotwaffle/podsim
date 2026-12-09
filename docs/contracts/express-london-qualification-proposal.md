@@ -44,24 +44,29 @@ These results come from the risk checks of November 7, 2026, on project D (`expr
   On D the scans took 98 percent of the oracle time.
   A scratch run compared the indexed and the reference locations for every pod at every tick for 15 simulated minutes, with all 16 Express pods away from parking: 9,261,000 comparisons were identical.
   The oracle took 26 s, and the reference construction took 416 s.
+
 - A scratch probe saved D through the encoded session path at 70 checkpoints over 25 simulated minutes.
   Each checkpoint was the first sight of an Express state, or a periodic save.
   All 70 restored at the physical tier with no demoted pod, requeued or dropped request, or interrupted order.
   The states included a fault on a moving Express pod with 14 riders, a fault at a Waterloo berth, debris on an Express lane, and an emergency unload at Bank.
   Fourteen restored copies ran for 10 s with the oracle at each tick and had no failure.
+
 - The restored route distance can differ from the saved value by less than `restoreTolerance` (1e-6 m).
   `restoredDistance` moves a pod to a block end of the rebuilt route on purpose, so that it releases the same resources as the live pod.
   The probe did not reach the second bank at Bank or an Express return to parking.
+
 - A pod chooses the bank with the lower free-flow approach cost, and berth load only breaks a tie.
   From Waterloo the first bank at Bank always costs less, so in 30 simulated minutes of hub parties no Express pod used the second bank.
   `TestLondonExpressPhysicalCheckpoints` puts debris on the Express approach to the first bank, which sends Express pods to the second bank.
   It saves and restores D at the first Express pod at a second-bank berth, the first Express pod on its way to parking, and the first Express pod in a parking maneuver.
   Each save restores at the physical tier with equal pods, and each restored copy passes the oracle for 10 s.
+
 - `TestLondonExpressIncidentFixtures` supplies the directed fixtures of the London soak row on D, with background demand.
   When more Express pods are free, dispatch gives each singleton its own pod, so faults hold 15 Express pods in parking while 20 singletons pool in the last one.
   A fault on that pod at 10.1 m/s with 20 riders gives a largest speed drop of 0.03826 m/s per tick, inside 1.15 m/s² at 30 Hz, and a stop after 44.3 m.
   An emergency on a pod with standees runs to its emergency unload.
   The test saves and restores at boarding with standees, at speed with 20 parties, at rest after the fault, on the emergency journey, and at the emergency unload, and checks the oracle at each tick of each incident.
+
 - The soak row ran on November 7, 2026, at commit `bf965c54`, with the platoon arms, and passed in 1,471 s of wall time.
   No branch had a demoted pod, a late record, or a refused hub party.
   Each branch logged a peak load of 20 riders, and the incident branches had faults and emergencies on pods with standees.
@@ -70,6 +75,7 @@ These results come from the risk checks of November 7, 2026, on project D (`expr
   A trace shows that `express-08` stopped on the last lane of the Express trunk to the first bank at Bank, after the branch to the second bank, with `express-14` behind it.
   The wait ends at the tick at which the fault on `express-10` ends, which agrees with rule A.
   The trace did not record the position of `express-10`.
+
 - A first server measurement for row E7 ran on November 7, 2026, at commit `4d5fb5c9`.
   Each run started `serve` with background demand on (10 orders/min, seed 20260929), GOMAXPROCS 4, and one Go client through a byte-counting proxy, and measured 60 s of wall time at speed 60.
   It ran each case twice, with the order reversed.
@@ -89,6 +95,7 @@ These results come from the risk checks of November 7, 2026, on project D (`expr
   A network with no bank uses the indexed and cached targets of `(Network).routeTargets`.
   On D, `bankPathNodes` takes 54 percent of the profile, so the extra cost comes from the banks at Waterloo and Bank, not from Express.
   In one of the two runs with hub parties, the server did not keep speed 60.
+
 - Commit `86684aec` gives a network with banks the multi-target batch of station routes, with exact parity against the reference routes.
   The same measurement at that commit, on November 8, 2026, gave these readings.
   A test process of another project used about one core on the host.
@@ -102,6 +109,7 @@ These results come from the risk checks of November 7, 2026, on project D (`expr
 
   D costs about 28 percent more server CPU than ordinary LondonFull, and the hub parties add about 35 percent more.
   Most of the rest of the bank cost is in `(Network).bankNearest` of the redistribution, which this change does not touch.
+
 - Commit `9a9fa843` bounds the reverse calls of `(Network).bankNearest`, which choose the nearest idle pod for a station, with a reverse search that gives a lower bound of each route cost.
   The same measurement at that commit, on November 8, 2026, gave these readings.
   The host load average was 4 to 8 during the runs.
@@ -119,6 +127,7 @@ These results come from the risk checks of November 7, 2026, on project D (`expr
   On November 15, 2026, the maintainer found the browser responsive on D in Chrome, with the tab memory and CPU of the Chrome task manager.
   This check was on D only, and it gave no numbers.
   Retained frames and decoded client memory are not measured.
+
 - `TestLondonExpressRemoteLoads` runs the Go client against a live D session over HTTP and WebSocket.
   The client reads the D topology, and its stream shows Express pods with parties of 12, 13, and 20 aboard.
   `TestLondonExpressRemoteRecovery` runs the sequence recovery, the topology replacement of a new epoch, and the atomic rejection of the Go client on D frames.
@@ -127,7 +136,9 @@ These results come from the risk checks of November 7, 2026, on project D (`expr
   A reload during a trip recovered the stream.
   A party of 20 from Arsenal to King's Cross was refused, and nothing else changed.
   A reset replaced the topology.
+
 - With the index, D runs at about 170 s of wall time per simulated hour, with the oracle at each tick and without saves.
+
 - The Express byte proofs pass under the current caps.
   `TestExpressStateFileWorstCaseSize` measures a saved state of 105,174,023 bytes against the 128 MiB cap.
   `TestExpressStreamMaximumEncoding` measures a full stream of 37,270,755 bytes and a replacement delta of 37,316,293 bytes against the 64 MiB cap, and an HTTP state of 70,826,933 bytes against the 128 MiB cap.

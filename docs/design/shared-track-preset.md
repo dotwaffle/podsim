@@ -1172,6 +1172,7 @@ Code review of slice 1, 2026-11-16:
 
 1. Blocker: the seed of `F'(L)` held only the lanes into the From node of L.
    Behind a group lane shorter than the slack, a lane two lanes back reaches the local front of a pod at the start of L, and the index does not hold its front.
+
 2. Blocker: the wider seed of the fix is not sound at an exact slack bound.
    In a chain P, L, Q, M, N with the walk sum at the bound plus the slack, the closure of the bound and the walk disagree at the float64 values next to the bound, and the index misses a plane of the oracle.
 

@@ -110,28 +110,36 @@ It passed in 455 s under `nice`.
 
 - HX1: `TestLondonFullSharedExpressWharfKeepsPresets` pins the four network hashes.
   `TestLondonExpressBehaviorParity` and `TestPresetBehaviorParity` pass with no golden change.
+
 - HX2: the preset tests pin 53 shape pairs, no refusal, one tail warning, and a clean layout audit with no exemption for the new comb.
   `projectcheck` reports the preset valid.
   Each of the 5 Waterloo and 2 Bank berths, and of the 4 London Bridge and 4 Canary Wharf berths, has an Express route to and from the berths of its other hub and of its comb, and no Express route joins the lines.
   `TestWharfExpressShapePairSweep` finds the bodies disjoint at 6,724 placements on the 53 shape pairs and at 101,710 placements on 183 merge and split pairs.
   The least margin over the clearance of the shape table is 3.50 m.
+
 - HX3: `TestWharfExpressEnvelopeRun` runs 8 simulated minutes (14,400 ticks) with both oracles and 5,169,600 envelope comparisons, with no difference.
   Express and Compact pods were together on link 100 for 11,267 ticks, on 089 for 8,313, on 088 for 3,219, and on 154 for 3,681.
   A fault stopped a pod with 13 riders on each line, on links 089 and 100, and an emergency started on each line on the same links.
   The envelope tests (`TestEnvelopeMatchesReference` with 6,106 envelopes, `TestEnvelopeReachHoldsEnvelope`, `TestEnvelopeSupportOneNode`, `TestEnvelopeSupportChain`, `TestEnvelopeSupportMixedSmall`) pass with the preset.
+
 - HX4: `TestLondonWharfExpressPhysicalCheckpoints` runs the states of each line with demand on both lines, and each restore is physical.
   The 7 restores of the HX3 run keep each speed and each forward grant.
   With the policies off, the one link ends and 128 orders end (2 of them interrupted) in 1,506 s, and the control copy makes up to 8 new links.
   `TestWharfExpressOccupiedPickupPolicy` passes at St Paul's and at Bermondsey.
+
 - HX5 and HX13: `TestLondonWharfExpressByteBounds` shows that the worst-case project bounds the preset: 5,840 of 12,000 nodes, 9,156 of 20,000 lanes, 314 of 600 stations, 802 of 12,000 berths, 359 of 600 pods, 4 of 300 services, an ID of 31 of 64 bytes, and 5,708,703 of 33,554,432 project bytes.
   The proofs (`TestExpressStateFileWorstCaseSize` and `TestExpressStreamMaximumEncoding`) do not depend on the preset, and their source and margins are in SX5.
   The largest sizes of the preset are 5,893,904 bytes of saved state (cap 134,217,728), 347,375 of full stream and 236,466 of delta (cap 67,108,864), 2,718,070 of HTTP state (cap 134,217,728), and 2,370,889 of topology (cap 33,558,528).
+
 - HX6: `TestLondonWharfExpressRemoteLoads` sees loads of 12, 13, and 20 from the first hub of each line, and `TestLondonWharfExpressRemoteRecovery` passes with the atomic rejection on each line.
+
 - HX8: `TestLondonWharfExpressIncidentFixtures` and `TestLondonWharfExpressRecoveryChain` (4 saves) pass on each line, with conservation of orders.
   History rollover is not reached: the only passenger stations with Express berths are the four hubs, no Express route joins the lines, and so no Express pod has an intermediate stop (HX-D4).
+
 - HX9: `TestWharfExpressDwell` passes on each line with the phases of SX9.
   A fault at 14.00 m/s with 20 riders on each line has a largest drop of 0.03828 m/s per tick and stops after 85.22 m.
   Each activity of an Express pod of each line restores and streams, except Continuing, which the preset does not reach.
+
 - HX10: `PODSIM_SOAK_PRESETS=london-full:wharf mise run soak` passed at `14d738a8` on 2026-11-24 in 753 s, under `nice`, with 3 runs at a time.
   The driver sends the parties of HX-D3 on the second line, and one a minute, half in each direction, in the low-demand arms, as the first line has.
   Each of the 9 branches made one save with no demotion and 6 rewinds, and ran the D6 oracle 165,753 to 166,033 times.
@@ -139,6 +147,7 @@ It passed in 455 s under `nice`.
   Faults on pods with standees were in 3 branches and emergencies on pods with standees in 8 of the 9, and the peak load was 20.
   The second line accepted 127 to 137 parties in a branch at preset demand.
   The queue at preset demand grew from 36 to at most 177 orders in a branch, and the reference had 35 to 113.
+
 - HX11: `TestIncidentSoakCI/london-full:wharf` passed on 2026-11-24 in 273 s, with the simulation and session code of `14d738a8`.
   The timing seed of the release soak (`PODSIM_SOAK_SEEDS=1 PODSIM_SOAK_PRESETS=london-full:wharf mise run soak:full`) ran next and failed in 2,224 s, so the 2 release seeds did not run.
   `emergencies` passed, and `incidents` missed the Progress gate with 1 late record.
@@ -160,6 +169,7 @@ It passed in 455 s under `nice`.
     The shared-track preset has the same trait at 6 hours: its `reference` queue peaked at 166 to 200 over seeds 1 to 5, and one seed of the earlier run had a late record of 611.6 s (SX11).
   - The host load average was above 90 from other work for part of the run.
     The arms are deterministic, so the load does not change the result.
+
 - HX11, release form: `PODSIM_SOAK_PRESETS=london-full:wharf mise run soak:full` ran on 2026-11-24 at `ac75dd5f`, with the [claim yield](emergency-claim-yield-amendment-proposal.md), and failed in 4,106 s of the limit of 7,200 s.
   Seed 1 passed, and seed 2 missed the Progress gate in `incidents` with 1 late record.
   For this preset the form has the arms `reference`, `emergencies`, and `incidents`.
