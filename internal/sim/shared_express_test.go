@@ -101,6 +101,71 @@ func TestSharedCompactExpress(t *testing.T) {
 	t.Run("pickup", func(t *testing.T) {
 		runSharedExpressOccupiedPickup(t, p, "940GZZLUCHL", "940GZZLUSPU", sharedExpressBank)
 	})
+	t.Run("platoons", func(t *testing.T) {
+		runSharedCompactPlatoons(t, p)
+	})
+}
+
+// runSharedCompactPlatoons verifies that Compact pods form virtual platoons
+// on filleted london-full:shared-compact routes (which have mixed speed
+// limits across filleted station curves) while preserving safety, D6 lateral
+// clearance, and physical restore.
+func runSharedCompactPlatoons(t *testing.T, p sharedExpressProject) {
+	t.Helper()
+	s, err := NewFleetWithOrderContract(p.Network, p.Fleet, ExpressOrderContract)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.configure(t, s)
+	if err := s.SetFaults(false, p.Faults); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetEmergencies(false); err != nil {
+		t.Fatal(err)
+	}
+	// Dispatch a wave of private Compact trips from two upstream stations to a
+	// filleted passenger station (St Paul's) so trailing pods converge and queue
+	// into virtual platoons despite filleted station curve speed limits.
+	origins := []string{"940GZZLUHBN", "940GZZLUCHL"}
+	destination := "940GZZLUSPU"
+	peakLinked, linkedTicks := 0, 0
+	restoredLinked := false
+	for tick := range 240 * TicksPerSecond {
+		if tick < 40*TicksPerSecond && tick%(2*TicksPerSecond) == 0 {
+			origin := origins[(tick/(2*TicksPerSecond))%len(origins)]
+			if err := s.RequestTrip(origin, destination); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s.Step()
+		linked := s.LinkedPods()
+		if linked > 0 || tick%TicksPerSecond == 0 {
+			if _, err := s.SafetyObservation().Check(); err != nil {
+				t.Fatalf("tick %d: safety check: %v", tick, err)
+			}
+			if err := s.lateralBodyCheck(); err != nil {
+				t.Fatalf("tick %d: D6 check: %v", tick, err)
+			}
+		}
+		if linked > 0 {
+			linkedTicks++
+			peakLinked = max(peakLinked, linked)
+			if !restoredLinked {
+				restoredLinked = true
+				cold := restoreExpressSave(t, p, s, "filleted platoon links")
+				if cold.LinkedPods() != linked {
+					t.Fatalf("tick %d: restored linked pods = %d, want %d", tick, cold.LinkedPods(), linked)
+				}
+			}
+		}
+		if restoredLinked && linkedTicks >= 15*TicksPerSecond {
+			break
+		}
+	}
+	if peakLinked == 0 {
+		t.Fatal("expected virtual platoons to form on filleted london-full:shared-compact")
+	}
+	t.Logf("filleted shared-compact peakLinked=%d linkedTicks=%d", peakLinked, linkedTicks)
 }
 
 // readExpressProject reads the fixture of a shared-track preset at path.

@@ -101,7 +101,7 @@ func TestLaneSpeedPhysicalRestore(t *testing.T) {
 			if err := s.SetPlatooning(mode); err != nil {
 				t.Fatal(err)
 			}
-			restored, entered, braked := false, false, false
+			restored, entered, braked, linked := false, false, false, false
 			var previous motionPodBuffer
 			for range 3000 {
 				before := previous.capture(s)
@@ -116,7 +116,10 @@ func TestLaneSpeedPhysicalRestore(t *testing.T) {
 						t.Fatalf("tick %d: invalid speed change on %s: %.17g to %.17g", s.tick, v.Pod.LaneID, before[i].Speed, v.Pod.Speed)
 					}
 					if v.link.leader != 0 {
-						t.Fatal("mixed-speed route formed a virtual platoon")
+						if mode == PlatooningOff {
+							t.Fatal("platooning off formed a virtual platoon")
+						}
+						linked = true
 					}
 				}
 				head := &s.vehicles[0]
@@ -137,8 +140,8 @@ func TestLaneSpeedPhysicalRestore(t *testing.T) {
 					}
 				}
 			}
-			if !restored || !entered || !braked {
-				t.Fatalf("restored=%v entered=%v braked=%v", restored, entered, braked)
+			if !restored || !entered || !braked || (mode == PlatooningVirtual && !linked) {
+				t.Fatalf("restored=%v entered=%v braked=%v linked=%v", restored, entered, braked, linked)
 			}
 		})
 	}

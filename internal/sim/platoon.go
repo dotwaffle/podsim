@@ -579,9 +579,6 @@ func (s *Simulation) tryLink(i, ahead int) {
 	current := v.blocks.find(v.blockIndex, &v.blocks.cursors[podCursor]).lane
 	limit := v.Route[current].SpeedLimit
 	leaderLane := leader.blocks.find(leader.blockIndex, &leader.blocks.cursors[podCursor]).lane
-	if !s.oneSpeedLimit(v, current, limit) || !s.oneSpeedLimit(leader, leaderLane, limit) {
-		return
-	}
 	turn, fixed := platoonMaxTurn, false
 	if leader.link.leader != 0 {
 		turn, fixed = leader.link.turn, true
@@ -613,20 +610,6 @@ func (s *Simulation) platoonSize(v, leader *vehicle) int {
 		size++
 	}
 	return size
-}
-
-// oneSpeedLimit reports whether each lane of the route of v from route
-// index from, and each lane of its destination station, has the given
-// speed limit. The route can grow only by lanes of the destination
-// station.
-func (s *Simulation) oneSpeedLimit(v *vehicle, from int, limit float64) bool {
-	for _, lane := range v.Route[from:] {
-		if lane.SpeedLimit != limit {
-			return false
-		}
-	}
-	limits, ok := s.platoonData.stationLimits[v.destinationStation]
-	return !ok || limits == [2]float64{limit, limit}
 }
 
 // link links the pod at index i to the pod at index ahead.
@@ -763,16 +746,13 @@ func followerCap(v, leader *vehicle) float64 {
 type platoonIndexData struct {
 	// shapes holds the shape of each lane by lane ID.
 	shapes map[string]laneShape
-	// stationLimits holds the lowest and the highest speed limit of the
-	// lanes of each station, by station ID.
-	stationLimits map[string][2]float64
 	// diverges holds each station diverge: the From node of an entry lane.
 	diverges map[string]bool
 }
 
 // newPlatoonIndexData builds the network data that links read.
 func newPlatoonIndexData(network Network) platoonIndexData {
-	data := platoonIndexData{shapes: make(map[string]laneShape, len(network.Lanes)), stationLimits: make(map[string][2]float64), diverges: make(map[string]bool)}
+	data := platoonIndexData{shapes: make(map[string]laneShape, len(network.Lanes)), diverges: make(map[string]bool)}
 	positions := indexNodePositions(network.Nodes)
 	points := make([]Point, 0, 65)
 	for _, lane := range network.Lanes {
@@ -780,14 +760,6 @@ func newPlatoonIndexData(network Network) platoonIndexData {
 		if lane.StationRole == StationEntryRole {
 			data.diverges[lane.From] = true
 		}
-		if lane.StationID == "" {
-			continue
-		}
-		limits, ok := data.stationLimits[lane.StationID]
-		if !ok {
-			limits = [2]float64{lane.SpeedLimit, lane.SpeedLimit}
-		}
-		data.stationLimits[lane.StationID] = [2]float64{min(limits[0], lane.SpeedLimit), max(limits[1], lane.SpeedLimit)}
 	}
 	return data
 }

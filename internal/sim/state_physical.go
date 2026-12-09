@@ -802,11 +802,11 @@ func (r *physicalRestore) checkLinks() error {
 // of the run must be an entry lane of the saved destination station of
 // both pods, as sharedLane allows. The turn must be within platoonMaxTurn, and
 // the total turn of the route of the pod from its lane to the end of the
-// run must be within the turn. As when a link forms, the rest of both
-// routes and the lanes of both destination stations must have one speed
-// limit, because a pod slows down at once to a lower limit. Last, no lane
-// of the run can be in a maneuver group, and then no lane can be a depot
-// lane. It does not check a pod that lost its route.
+// run must be within the turn. Mixed speed limits along the route are
+// permitted because speedBeforeLane decelerates pods smoothly ahead of
+// lower-speed lanes. Last, no lane of the run can be in a maneuver group,
+// and then no lane can be a depot lane. It does not check a pod that lost
+// its route.
 func (r *physicalRestore) checkSavedLink(index int) error {
 	v, leader := &r.s.vehicles[index], &r.s.vehicles[r.leaders[index]-1]
 	saved := r.state.Pods[index]
@@ -841,9 +841,6 @@ func (r *physicalRestore) checkSavedLink(index int) error {
 	ahead := r.state.Pods[r.leaders[index]-1].RouteIndex
 	if saved.RouteIndex < 0 || saved.RouteIndex >= len(v.Route) || ahead < 0 || ahead >= len(leader.Route) {
 		return nil
-	}
-	if limit := v.Route[saved.RouteIndex].SpeedLimit; !r.s.oneSpeedLimit(v, saved.RouteIndex, limit) || !r.s.oneSpeedLimit(leader, ahead, limit) {
-		return errors.New("the routes of the platoon have more than one speed limit")
 	}
 	if slices.ContainsFunc(v.Route[link.Lane:link.Lane+link.Lanes], func(lane Lane) bool { return r.s.maneuvers.groupLane(lane.ID) }) {
 		return errors.New("the platoon run holds a lane of a maneuver group")

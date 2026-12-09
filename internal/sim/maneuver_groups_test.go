@@ -261,20 +261,20 @@ func TestManeuverGroupUnshareable(t *testing.T) {
 	if !s.sharedLane(v, leader, 0, 0) {
 		t.Error("a loop lane does not join a platoon run")
 	}
-	// checkSavedLink refuses a run with a group lane after its other
-	// checks. A run on the loop has the refusal of the speed limits.
+	// checkSavedLink accepts a run on the loop even with mixed downstream
+	// speed limits, and still refuses a run with a maneuver group lane.
 	r := &physicalRestore{s: s, leaders: []int{0, 1}, state: SavedState{Pods: []SavedPod{{ID: "01"}, {ID: "02"}}}}
 	for _, run := range []struct {
 		lane, lanes int
 		want        string
 	}{
-		{lane: 0, lanes: 1, want: "the routes of the platoon have more than one speed limit"},
+		{lane: 0, lanes: 1, want: ""},
 		{lane: aisle, lanes: 1, want: "the platoon run holds a lane of a maneuver group"},
 	} {
 		r.state.Pods[1].Platoon = &SavedPlatoonLink{Leader: "01", Lane: run.lane, LeaderLane: run.lane, Lanes: run.lanes}
 		r.state.Pods[0].RouteIndex, r.state.Pods[1].RouteIndex = run.lane, run.lane
 		err := r.checkSavedLink(1)
-		if err == nil || err.Error() != run.want {
+		if run.want == "" && err != nil || run.want != "" && (err == nil || err.Error() != run.want) {
 			t.Errorf("run at %d: error %v, want %q", run.lane, err, run.want)
 		}
 	}

@@ -439,7 +439,7 @@ func TestPlatoonForkRules(t *testing.T) {
 	}{
 		{name: "same route", branchLimit: 14, follower: toDest, station: "dest", mode: PlatooningVirtual, wantLink: true},
 		{name: "routes fork after the shared lanes", branchLimit: 14, follower: toFork, station: "fork", mode: PlatooningVirtual, wantLink: true},
-		{name: "a second speed limit", branchLimit: 10, follower: toFork, station: "fork", mode: PlatooningVirtual},
+		{name: "a second speed limit", branchLimit: 10, follower: toFork, station: "fork", mode: PlatooningVirtual, wantLink: true},
 		{name: "platooning off", branchLimit: 14, follower: toDest, station: "dest", mode: PlatooningOff},
 	}
 	for _, test := range tests {
@@ -1535,32 +1535,86 @@ func TestPlatoonRestoreRejectsBadLinks(t *testing.T) {
 	}
 }
 
-// TestPlatoonRestoreRejectsMixedSpeeds restores a link on a straight lane
-// before a lane with a lower speed limit. A pod slows down at once to a
-// lower limit, so its follower could not stop within its cap. A new link
-// does not form on such a route, and a restore must reject the saved
-// link.
-func TestPlatoonRestoreRejectsMixedSpeeds(t *testing.T) {
+// TestPlatoonMixedSpeeds verifies that a virtual platoon forms and stays
+// safe across a route whose downstream lane has a lower speed limit (14 m/s
+// to 5 m/s and 14 m/s to 1 m/s). speedBeforeLane decelerates the leader
+// smoothly ahead of the lower-speed lane, so the follower maintains braking
+// clearance and physical state restores succeed before and during deceleration.
+func TestPlatoonMixedSpeeds(t *testing.T) {
 	t.Parallel()
-	network := mergeCorridor(false, 0)
-	for index := range network.Lanes {
-		if network.Lanes[index].ID == "approach" {
-			network.Lanes[index].SpeedLimit = 1
-		}
+	for _, limit := range []float64{5, 1} {
+		t.Run(fmt.Sprintf("14_to_%g", limit), func(t *testing.T) {
+			t.Parallel()
+			network := mergeCorridor(false, 0)
+			for index := range network.Lanes {
+				if network.Lanes[index].ID == "exit" {
+					network.Lanes[index].SpeedLimit = limit
+				}
+			}
+			route := []string{"main", "exit", "approach"}
+			s := restoreCorridor(t, network, []corridorPod{
+				{route: route, station: "dest", distance: corridorFeedLength - 200},
+				{route: route, station: "dest", distance: corridorFeedLength - 200 - corridorQueueGap},
+			})
+			if err := s.SetPlatooning(PlatooningVirtual); err != nil {
+				t.Fatal(err)
+			}
+			leader, follower := &s.vehicles[0], &s.vehicles[1]
+			monitor := newPlatoonMonitor(s)
+			var linked, slowed, restoredBefore, restoredDuring bool
+			for range 3000 {
+				s.Step()
+				monitor.check(t)
+				checkTraffic(t, s)
+				if follower.link.leader != 0 {
+					linked = true
+					if !restoredBefore && leader.Pod.Speed > 13 {
+						restoredBefore = true
+						checkMixedSpeedRestore(t, network, s)
+					}
+					if !restoredDuring && leader.Pod.Speed < 10 && leader.Pod.Speed > limit+0.5 {
+						restoredDuring = true
+						checkMixedSpeedRestore(t, network, s)
+					}
+				}
+				if leader.Pod.LaneID == "exit" && leader.Pod.Speed <= limit+0.05 {
+					slowed = true
+					break
+				}
+			}
+			if !linked {
+				t.Fatal("mixed-speed pods never linked into a virtual platoon")
+			}
+			if !slowed {
+				t.Fatalf("leader did not reach low-speed exit lane (lane=%s speed=%g)", leader.Pod.LaneID, leader.Pod.Speed)
+			}
+			if !restoredBefore || !restoredDuring {
+				t.Fatalf("expected physical restores before (%t) and during (%t) deceleration", restoredBefore, restoredDuring)
+			}
+		})
 	}
-	route := []string{"main", "exit", "approach"}
-	s := restoreCorridor(t, network, []corridorPod{
-		{route: route, station: "dest", distance: 100},
-		{route: route, station: "dest", distance: 100 - corridorQueueGap},
-	})
-	state := s.ExportState()
-	state.Pods[1].Platoon = &SavedPlatoonLink{Leader: "p01", Lanes: 1}
-	_, result, err := RestoreState(RestoreStateInput{Network: network, Fleet: s.initial, State: state})
+}
+
+func checkMixedSpeedRestore(t *testing.T, network Network, s *Simulation) {
+	t.Helper()
+	restored, result, err := RestoreState(RestoreStateInput{Network: network, Fleet: s.initial, State: roundTripState(t, s.ExportState())})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Tier != RestoreLogical || result.PhysicalError == nil || !strings.Contains(result.PhysicalError.Error(), "speed limit") {
-		t.Fatalf("tier %s, physical error %v", result.Tier, result.PhysicalError)
+	if result.Tier != RestorePhysical || result.PhysicalError != nil {
+		t.Fatalf("tier %s, physical error %v, want physical restore", result.Tier, result.PhysicalError)
+	}
+	if err := restored.SetPlatooning(PlatooningVirtual); err != nil {
+		t.Fatal(err)
+	}
+	if restored.LinkedPods() != s.LinkedPods() {
+		t.Fatalf("restored linked pods = %d, want %d", restored.LinkedPods(), s.LinkedPods())
+	}
+	monitor := newPlatoonMonitor(restored)
+	for range 60 {
+		restored.Step()
+		monitor.check(t)
+		checkTraffic(t, restored)
 	}
 }
 
