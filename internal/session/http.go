@@ -18,6 +18,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"syscall"
 
 	"github.com/dotwaffle/podsim/internal/project"
 	"github.com/dotwaffle/podsim/internal/sim"
@@ -137,9 +138,13 @@ func (s *Session) Handler(directory string, routes ...func(*http.ServeMux)) http
 // HandlerFS serves the session API and supplied static application files.
 func (s *Session) HandlerFS(files fs.FS, routes ...func(*http.ServeMux)) http.Handler {
 	application := http.NewServeMux()
-	application.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+	application.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
+		if r.Method == http.MethodHead {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		_, _ = io.WriteString(w, "ok\n")
 	})
 	// The API has its own mux, so that the static files never answer an
@@ -147,11 +152,11 @@ func (s *Session) HandlerFS(files fs.FS, routes ...func(*http.ServeMux)) http.Ha
 	// method, this mux gives 404 or 405 with an Allow header. apiNotCacheable
 	// sets the cache header of each API reply.
 	api := http.NewServeMux()
-	api.HandleFunc("GET /api/topology", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, s.Topology()) })
+	api.HandleFunc("GET /api/topology", func(w http.ResponseWriter, r *http.Request) { s.writeJSON(w, r, s.Topology()) })
 	api.HandleFunc("GET /api/state/stream", s.streamHTTP)
 	api.HandleFunc("GET /api/state", s.stateHTTP)
 	api.HandleFunc("GET /api/places", s.placesHTTP)
-	api.HandleFunc("GET /api/project", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, s.Project()) })
+	api.HandleFunc("GET /api/project", func(w http.ResponseWriter, r *http.Request) { s.writeJSON(w, r, s.Project()) })
 	api.HandleFunc("POST /api/command", s.commandHTTP)
 	if len(s.presets) > 0 {
 		api.HandleFunc("POST /api/presets/{name}", s.presetHTTP)
@@ -206,8 +211,8 @@ func (s *Session) commandHTTP(w http.ResponseWriter, r *http.Request) {
 	if reply.Error != "" {
 		w.WriteHeader(http.StatusConflict)
 	}
-	if err := writeJSONLine(w, reply); err != nil {
-		slog.Error("Encode command reply", slog.Any("error", err))
+	if err := writeJSONLine(w, reply); err != nil && !isClientDisconnect(r, err) {
+		s.logger.Error("Encode command reply", slog.Any("error", err))
 	}
 }
 
@@ -241,6 +246,7 @@ func (s *Session) readCommandBody(w http.ResponseWriter, r *http.Request) (body 
 		case s.largeBodies <- struct{}{}:
 			release = func() { <-s.largeBodies }
 		default:
+			s.sheds.Add(1)
 			w.Header().Set("Retry-After", "1")
 			closeUnread(w)
 			return nil, noRelease, &errorReply{"the server is busy with other large commands, try again", http.StatusServiceUnavailable}
@@ -383,12 +389,24 @@ func writeError(w http.ResponseWriter, message string, status int) {
 	http.Error(w, message, status)
 }
 
-func writeJSON(w http.ResponseWriter, value any) {
+func (s *Session) writeJSON(w http.ResponseWriter, r *http.Request, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	if err := writeJSONLine(w, value); err != nil {
-		slog.Error("Encode state", slog.Any("error", err))
+	data, err := jsonv2.Marshal(value, json.DefaultOptionsV1())
+	if err != nil {
+		s.logger.Error("Encode state", slog.Any("error", err))
+		return
 	}
+	if r.Method == http.MethodHead {
+		return
+	}
+	if _, err := w.Write(append(data, '\n')); err != nil && !isClientDisconnect(r, err) {
+		s.logger.Error("Encode state", slog.Any("error", err))
+	}
+}
+
+func isClientDisconnect(r *http.Request, err error) bool {
+	return r.Context().Err() != nil || errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, http.ErrBodyNotAllowed)
 }
 
 // writeJSONLine writes value as one JSON line with the options of the

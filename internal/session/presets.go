@@ -59,6 +59,7 @@ func (s *Session) presetHTTP(w http.ResponseWriter, r *http.Request) {
 	case s.presetSlot <- struct{}{}:
 		defer func() { <-s.presetSlot }()
 	default:
+		s.sheds.Add(1)
 		w.Header().Set("Retry-After", presetRetryAfter)
 		writeError(w, "the server is generating another preset, try again", http.StatusServiceUnavailable)
 		return

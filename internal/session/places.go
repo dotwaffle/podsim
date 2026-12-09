@@ -100,21 +100,21 @@ func newPlaceSearch(value string) (*placeSearch, error) {
 
 func (s *Session) placesHTTP(w http.ResponseWriter, r *http.Request) {
 	if !s.placeOriginAllowed(r) {
-		writePlaceError(w, "cross-origin place searches are not allowed", http.StatusForbidden)
+		s.writePlaceError(w, r, "cross-origin place searches are not allowed", http.StatusForbidden)
 		return
 	}
 	if len(r.URL.RawQuery) > 1024 {
-		writePlaceError(w, "place query is too large", http.StatusBadRequest)
+		s.writePlaceError(w, r, "place query is too large", http.StatusBadRequest)
 		return
 	}
 	values, err := url.ParseQuery(r.URL.RawQuery)
 	query := strings.TrimSpace(values.Get("q"))
 	if err != nil || len(values) != 1 || len(values["q"]) != 1 || query == "" || len(query) > placeQueryBytes || !utf8.ValidString(query) {
-		writePlaceError(w, "use one place query with 1 to 200 UTF-8 bytes", http.StatusBadRequest)
+		s.writePlaceError(w, r, "use one place query with 1 to 200 UTF-8 bytes", http.StatusBadRequest)
 		return
 	}
 	if s.places == nil {
-		writePlaceError(w, "place search is disabled on this server", http.StatusServiceUnavailable)
+		s.writePlaceError(w, r, "place search is disabled on this server", http.StatusServiceUnavailable)
 		return
 	}
 	started := time.Now()
@@ -122,6 +122,11 @@ func (s *Session) placesHTTP(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusOK
 	if lookupErr != nil {
 		switch {
+		case errors.Is(lookupErr, errPlaceCanceled) || errors.Is(r.Context().Err(), context.Canceled):
+			status = http.StatusServiceUnavailable
+			s.writePlaceError(w, r, errPlaceCanceled.Error(), status)
+			s.logger.Info("Place search", slog.Int("status", status), slog.Bool("cache_hit", cacheHit), slog.Bool("canceled", true), slog.Duration("duration", time.Since(started)))
+			return
 		case errors.Is(lookupErr, errPlaceBusy):
 			status = http.StatusTooManyRequests
 			w.Header().Set("Retry-After", strconv.Itoa(retry))
@@ -130,20 +135,20 @@ func (s *Session) placesHTTP(w http.ResponseWriter, r *http.Request) {
 		default:
 			status = http.StatusBadGateway
 		}
-		writePlaceError(w, lookupErr.Error(), status)
+		s.writePlaceError(w, r, lookupErr.Error(), status)
 	} else {
-		writeJSON(w, struct {
+		s.writeJSON(w, r, struct {
 			Results []placeResult `json:"results"`
 		}{Results: results})
 	}
 	s.logger.Info("Place search", slog.Int("status", status), slog.Bool("cache_hit", cacheHit), slog.Duration("duration", time.Since(started)))
 }
 
-func writePlaceError(w http.ResponseWriter, message string, status int) {
+func (s *Session) writePlaceError(w http.ResponseWriter, r *http.Request, message string, status int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	writeJSON(w, struct {
+	s.writeJSON(w, r, struct {
 		Error string `json:"error"`
 	}{Error: message})
 }
@@ -185,6 +190,7 @@ func (s *Session) placeOriginAllowed(r *http.Request) bool {
 var (
 	errPlaceBusy     = errors.New("place search is busy; try again later")
 	errPlaceTimeout  = errors.New("place search timed out")
+	errPlaceCanceled = errors.New("place search was canceled")
 	errPlaceUpstream = errors.New("place search provider is unavailable or returned invalid data")
 )
 
@@ -266,6 +272,9 @@ func (p *placeSearch) fetch(ctx context.Context, query string) ([]placeResult, e
 		if placeTimedOut(ctx, err) {
 			return nil, errPlaceTimeout
 		}
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return nil, errPlaceCanceled
+		}
 		return nil, errPlaceUpstream
 	}
 	defer func() { _ = response.Body.Close() }()
@@ -275,6 +284,9 @@ func (p *placeSearch) fetch(ctx context.Context, query string) ([]placeResult, e
 	body, err := io.ReadAll(io.LimitReader(response.Body, placeBodyBytes+1))
 	if placeTimedOut(ctx, err) {
 		return nil, errPlaceTimeout
+	}
+	if err != nil && errors.Is(ctx.Err(), context.Canceled) {
+		return nil, errPlaceCanceled
 	}
 	if err != nil || len(body) > placeBodyBytes {
 		return nil, errPlaceUpstream

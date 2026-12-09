@@ -64,7 +64,6 @@ func New(ctx context.Context, version string, snapshot func() session.Metrics) (
 			sdktrace.WithBatcher(exporter),
 			sdktrace.WithResource(res),
 		)
-		otel.SetTracerProvider(provider.traces)
 	}
 	if metricsEnabled {
 		exporter, err := otlpmetrichttp.New(ctx)
@@ -76,7 +75,6 @@ func New(ctx context.Context, version string, snapshot func() session.Metrics) (
 			sdkmetric.WithReader(sdkmetric.NewPeriodicReader(exporter)),
 			sdkmetric.WithResource(res),
 		)
-		otel.SetMeterProvider(provider.metrics)
 		if runtimeErr := otelruntime.Start(otelruntime.WithMeterProvider(provider.metrics)); runtimeErr != nil {
 			_ = provider.Shutdown(ctx)
 			return nil, fmt.Errorf("start Go runtime metrics: %w", runtimeErr)
@@ -87,6 +85,12 @@ func New(ctx context.Context, version string, snapshot func() session.Metrics) (
 			return nil, err
 		}
 	}
+	if provider.traces != nil {
+		otel.SetTracerProvider(provider.traces)
+	}
+	if provider.metrics != nil {
+		otel.SetMeterProvider(provider.metrics)
+	}
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
 	return provider, nil
 }
@@ -96,14 +100,35 @@ func (p *Provider) Enabled() bool {
 	return p.traces != nil || p.metrics != nil
 }
 
-// HTTPHandler instruments low-rate application requests.
+// HTTPHandler instruments low-rate application requests with bounded route names.
 func (p *Provider) HTTPHandler(next http.Handler) http.Handler {
 	if !p.Enabled() {
 		return next
 	}
-	return otelhttp.NewHandler(next, "podsim.http",
+	labeled := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if labeler, ok := otelhttp.LabelerFromContext(r.Context()); ok {
+			labeler.Add(semconv.HTTPRoute(boundedRoute(r)))
+		}
+		next.ServeHTTP(w, r)
+	})
+	return otelhttp.NewHandler(labeled, "podsim.http",
 		otelhttp.WithFilter(instrumentRequest),
+		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
+			return r.Method + " " + boundedRoute(r)
+		}),
 	)
+}
+
+func boundedRoute(r *http.Request) string {
+	switch r.URL.Path {
+	case "/api/topology", "/api/state/stream", "/api/state", "/api/places", "/api/project", "/api/command", "/healthz":
+		return r.URL.Path
+	default:
+		if strings.HasPrefix(r.URL.Path, "/api/presets/") {
+			return "/api/presets/{name}"
+		}
+		return "/*"
+	}
 }
 
 func instrumentRequest(r *http.Request) bool {
@@ -152,6 +177,7 @@ type sessionInstruments struct {
 	tick, submitted, completed, pending, interrupted           metric.Int64ObservableGauge
 	vehicles, activeVehicles, passengerVehicles, stoppedPods   metric.Int64ObservableGauge
 	checkpoints                                                metric.Int64ObservableGauge
+	httpSheds, commandUnsavedReplies                           metric.Int64ObservableCounter
 	incidents                                                  map[string]metric.Int64ObservableGauge
 	passengerDistance, emptyDistance, averageWait, maximumWait metric.Float64ObservableGauge
 	state                                                      stateInstruments
@@ -188,12 +214,14 @@ func registerSessionMetrics(meter metric.Meter, snapshot func() session.Metrics)
 		observer.ObserveFloat64(instruments.averageWait, state.AverageWaitSeconds)
 		observer.ObserveFloat64(instruments.maximumWait, state.MaximumWaitSeconds)
 		observer.ObserveInt64(instruments.checkpoints, int64(state.Checkpoints))
+		observer.ObserveInt64(instruments.httpSheds, counterValue(state.HTTPSheds))
 		for _, series := range incidentSeries(state.Incidents) {
 			observer.ObserveInt64(instruments.incidents[series.name], series.value)
 		}
 		// The state series exist only when the session has a state store.
 		if state.StateConfigured {
 			instruments.state.observe(observer, state)
+			observer.ObserveInt64(instruments.commandUnsavedReplies, counterValue(state.CommandUnsavedReplies))
 		}
 		return nil
 	}, instruments.observables()...)
@@ -277,6 +305,14 @@ func newSessionInstruments(meter metric.Meter) (sessionInstruments, error) {
 		metric.WithDescription("Save points that the session keeps in memory.")); err != nil {
 		return instruments, fmt.Errorf("create retained checkpoint metric: %w", err)
 	}
+	if instruments.httpSheds, err = meter.Int64ObservableCounter("podsim.http.sheds", metric.WithUnit("{request}"),
+		metric.WithDescription("HTTP 503 replies sent when an admission limit was full.")); err != nil {
+		return instruments, fmt.Errorf("create HTTP shed metric: %w", err)
+	}
+	if instruments.commandUnsavedReplies, err = meter.Int64ObservableCounter("podsim.command.unsaved_replies", metric.WithUnit("{reply}"),
+		metric.WithDescription("Command replies sent with stateSaved false.")); err != nil {
+		return instruments, fmt.Errorf("create command unsaved replies metric: %w", err)
+	}
 	instruments.incidents = map[string]metric.Int64ObservableGauge{}
 	for _, series := range incidentSeries(session.IncidentMetrics{}) {
 		if instruments.incidents[series.name], err = meter.Int64ObservableGauge(series.name, metric.WithUnit(series.unit)); err != nil {
@@ -316,7 +352,7 @@ func (i sessionInstruments) observables() []metric.Observable {
 		i.tick, i.submitted, i.completed, i.pending, i.interrupted,
 		i.vehicles, i.activeVehicles, i.passengerVehicles, i.stoppedPods,
 		i.passengerDistance, i.emptyDistance, i.averageWait, i.maximumWait,
-		i.checkpoints,
+		i.checkpoints, i.httpSheds, i.commandUnsavedReplies,
 		i.state.saves, i.state.size, i.state.unsaved, i.state.enabled,
 	}
 	for _, instrument := range i.stream {

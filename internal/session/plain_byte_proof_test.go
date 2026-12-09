@@ -1,6 +1,8 @@
 package session
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"math"
@@ -36,6 +38,19 @@ func TestPlainStateFileWorstCaseSize(t *testing.T) {
 	operational := len(`,"operational":[1,2,4294967295]`) * project.MaxPods
 	t.Logf("saved state: %d encoded bytes, %d operational tuple bytes", len(data), operational)
 	assertPlainByteCap(t, "saved state", len(data)+operational, MaxStateBytes)
+	var compressed bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&compressed, gzip.BestSpeed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := zw.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("saved state compressed: %d bytes (headroom %d bytes)", compressed.Len(), MaxStateBytes-(compressed.Len()+operational))
+	assertPlainByteCap(t, "compressed saved state", compressed.Len()+operational, MaxStateBytes)
 }
 
 // addWidestSavedMembers gives file each incident, fault, and emergency member

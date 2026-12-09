@@ -10,6 +10,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
@@ -205,11 +206,12 @@ func Mismatch(files []string, names map[string]bool) ([]Literal, error) {
 		folded[strings.ToLower(name)] = true
 	}
 	near := func(word string) bool {
-		return !names[word] && folded[strings.ToLower(word)]
+		return word != "" && !names[word] && folded[strings.ToLower(word)]
 	}
 	var found []Literal
 	fset := token.NewFileSet()
-	for _, path := range files {
+	for _, rawPath := range files {
+		path := filepath.FromSlash(filepath.ToSlash(rawPath))
 		file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
 		if err != nil {
 			return nil, err
@@ -228,7 +230,9 @@ func Mismatch(files []string, names map[string]bool) ([]Literal, error) {
 				words = strings.Split(value[1:], "/")
 			}
 			if slices.ContainsFunc(words, near) {
-				found = append(found, Literal{Position: fset.Position(literal.Pos()).String(), Value: value})
+				pos := fset.Position(literal.Pos())
+				pos.Filename = filepath.ToSlash(pos.Filename)
+				found = append(found, Literal{Position: pos.String(), Value: value})
 			}
 			return true
 		})

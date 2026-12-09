@@ -32,7 +32,7 @@ const (
 	// nudgeDelay is the time from a project change to its save.
 	nudgeDelay = time.Second
 	// commandSaveTimeout bounds the save before the reply to a command. The
-	// HTTP server of cmd/serve has a write timeout of 30 s, which starts
+	// HTTP server of cmd/serve has a write timeout of 60 s, which starts
 	// before the server reads the command. A shorter bound lets the reply
 	// get out when the store is slow. The browser client sends an exact
 	// retry when it gets no reply in 3 s. A bound of 2 s lets the reply come
@@ -205,11 +205,12 @@ type persistence struct {
 	// clock, so a step of the wall clock does not change savedAt. SaveState
 	// sets bytes, savedAt and savedRevision before it adds to saves, so a
 	// reader that sees a good save also sees its results.
-	saves         atomic.Uint64
-	failures      atomic.Uint64
-	bytes         atomic.Int64
-	savedAt       atomic.Int64
-	savedRevision atomic.Uint64
+	saves          atomic.Uint64
+	failures       atomic.Uint64
+	unsavedReplies atomic.Uint64
+	bytes          atomic.Int64
+	savedAt        atomic.Int64
+	savedRevision  atomic.Uint64
 }
 
 func newPersistence(store StateStore) *persistence {
@@ -230,6 +231,7 @@ func (p *persistence) setMetrics(metrics *Metrics, revision uint64) {
 	metrics.StateSaves, metrics.StateSaveErrors = saves, p.failures.Load()
 	metrics.StateBytes = p.bytes.Load()
 	metrics.StateUnsavedSeconds = p.unsavedSeconds(saves, revision)
+	metrics.CommandUnsavedReplies = p.unsavedReplies.Load()
 }
 
 // unsavedSeconds returns 0 when the last good save has revision. Otherwise
@@ -466,9 +468,9 @@ func (s *Session) startRejected(ctx context.Context, input rejectInput) error {
 	}
 	s.restore = RestoreInfo{Tier: restoreEmpty, Reason: input.reason}
 	s.logger.Warn("Rejected saved session state", slog.String("reason", input.reason), slog.Any("error", jsonerr.Wrap(input.err)))
-	rejectCtx, cancel := context.WithTimeoutCause(ctx, stateIOTimeout, errMoveTimeout)
-	defer cancel()
-	if err := s.persist.store.Reject(rejectCtx); err != nil {
+	if _, err := callStore(ctx, errMoveTimeout, func(callCtx context.Context) (struct{}, error) {
+		return struct{}{}, s.persist.store.Reject(callCtx)
+	}); err != nil {
 		s.persist.enabled.Store(false)
 		s.logger.Error("Move rejected session state", slog.Any("error", err), slog.Bool("saving", false))
 	}
@@ -728,9 +730,9 @@ func (s *Session) backUpDegraded(ctx context.Context, result sim.RestoreResult) 
 	if result.Tier != sim.RestoreLogical && len(result.Demoted) == 0 {
 		return
 	}
-	backupCtx, cancel := context.WithTimeoutCause(ctx, stateIOTimeout, errMoveTimeout)
-	defer cancel()
-	if err := s.persist.store.Backup(backupCtx); err != nil {
+	if _, err := callStore(ctx, errMoveTimeout, func(callCtx context.Context) (struct{}, error) {
+		return struct{}{}, s.persist.store.Backup(callCtx)
+	}); err != nil {
 		s.logger.Warn("Back up saved session state", slog.Any("error", err))
 		return
 	}
@@ -1070,7 +1072,11 @@ func (s *Session) saveBeforeReply(revision uint64) *bool {
 	ctx, cancel := context.WithTimeoutCause(context.Background(), commandSaveTimeout, errCommandSaveTimeout)
 	defer cancel()
 	s.saveCommand(ctx)
-	return new(s.persist.savedRevision.Load() >= revision)
+	saved := s.persist.savedRevision.Load() >= revision
+	if !saved {
+		s.persist.unsavedReplies.Add(1)
+	}
+	return &saved
 }
 
 // queuedSave is a command save that waits for the save slot. done closes

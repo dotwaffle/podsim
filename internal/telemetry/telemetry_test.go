@@ -299,3 +299,60 @@ func TestStreamMetricsHaveNoClientLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestBoundedRouteTemplates(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		path string
+		want string
+	}{
+		{"/api/command", "/api/command"},
+		{"/api/presets/london-full", "/api/presets/{name}"},
+		{"/api/presets/custom-abc", "/api/presets/{name}"},
+		{"/game.html", "/*"},
+		{"/unknown/deep/path", "/*"},
+	} {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tc.path, http.NoBody)
+		if got := boundedRoute(req); got != tc.want {
+			t.Errorf("boundedRoute(%q) = %q, want %q", tc.path, got, tc.want)
+		}
+	}
+}
+
+func TestSessionMetricsReportShedsAndUnsavedReplies(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	t.Cleanup(func() { _ = provider.Shutdown(t.Context()) })
+	snapshot := func() session.Metrics {
+		return session.Metrics{
+			StateConfigured:       true,
+			HTTPSheds:             7,
+			CommandUnsavedReplies: 3,
+		}
+	}
+	if _, err := registerSessionMetrics(provider.Meter(instrumentationName), snapshot); err != nil {
+		t.Fatal(err)
+	}
+	var collected metricdata.ResourceMetrics
+	if err := reader.Collect(t.Context(), &collected); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		unit string
+		want int64
+	}{
+		{"podsim.http.sheds", "{request}", 7},
+		{"podsim.command.unsaved_replies", "{reply}", 3},
+	} {
+		got, ok := findMetric(collected, tc.name)
+		if !ok {
+			t.Fatalf("%s is missing", tc.name)
+		}
+		sum, ok := got.Data.(metricdata.Sum[int64])
+		if !ok || !sum.IsMonotonic || got.Unit != tc.unit || len(sum.DataPoints) != 1 || sum.DataPoints[0].Value != tc.want {
+			t.Fatalf("%s = %+v, want monotonic sum %d %s", tc.name, got, tc.want, tc.unit)
+		}
+	}
+}

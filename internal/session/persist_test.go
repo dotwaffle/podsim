@@ -28,8 +28,8 @@ import (
 // during a read. When checkContext is set, a write after the end of its
 // context fails, as a write of the file store does.
 type fakeStore struct {
-	blockRead, blockWrite chan struct{}
-	checkContext          bool
+	blockRead, blockWrite, blockReject, blockBackup chan struct{}
+	checkContext                                    bool
 
 	mu                                      sync.Mutex
 	readErr, writeErr, rejectErr, backupErr error
@@ -79,6 +79,9 @@ func (f *fakeStore) Write(ctx context.Context, data []byte) error {
 
 func (f *fakeStore) Reject(context.Context) error {
 	f.record("reject")
+	if f.blockReject != nil {
+		<-f.blockReject
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.rejectErr != nil {
@@ -90,6 +93,9 @@ func (f *fakeStore) Reject(context.Context) error {
 
 func (f *fakeStore) Backup(context.Context) error {
 	f.record("backup")
+	if f.blockBackup != nil {
+		<-f.blockBackup
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.backupErr != nil {
@@ -2706,7 +2712,7 @@ var sessionPersistRules = map[string]persistRule{
 	"largeBodies": persistInfrastructure, "streamMu": persistInfrastructure, "stream": persistInfrastructure, "publicOrigin": persistInfrastructure,
 	"saveProject": persistInfrastructure, "logger": persistInfrastructure,
 	"build": persistInfrastructure, "persist": persistInfrastructure,
-	"serverStart": persistInfrastructure, "places": persistInfrastructure, "stateSlots": persistInfrastructure,
+	"serverStart": persistInfrastructure, "places": persistInfrastructure, "stateSlots": persistInfrastructure, "sheds": persistInfrastructure,
 }
 
 func TestSessionFieldsHavePersistRules(t *testing.T) {

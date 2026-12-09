@@ -108,6 +108,10 @@ type Metrics struct {
 	// revision. Otherwise it is the time since the last good save, or since
 	// the start when no save succeeded.
 	StateUnsavedSeconds float64
+	// CommandUnsavedReplies counts command replies whose StateSaved was false.
+	CommandUnsavedReplies uint64
+	// HTTPSheds counts HTTP 503 replies sent when an admission limit was full.
+	HTTPSheds uint64
 }
 
 // IncidentMetrics contains the incident numbers of one session. FaultStarted
@@ -322,6 +326,8 @@ type Session struct {
 	places *placeSearch
 	// persist saves the session state. It is nil without a state store.
 	persist *persistence
+	// sheds counts HTTP 503 replies sent when an admission limit was full.
+	sheds atomic.Uint64
 }
 
 // New creates the supplied example project with demand disabled.
@@ -579,6 +585,7 @@ func (s *Session) Metrics() Metrics {
 	if s.persist != nil {
 		s.persist.setMetrics(&metrics, s.revision)
 	}
+	metrics.HTTPSheds = s.sheds.Load()
 	return metrics
 }
 

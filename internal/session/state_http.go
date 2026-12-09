@@ -153,6 +153,7 @@ func (s *Session) serveState(w http.ResponseWriter, r *http.Request, steps state
 	case s.stateSlots <- struct{}{}:
 		defer func() { <-s.stateSlots }()
 	default:
+		s.sheds.Add(1)
 		w.Header().Set("Retry-After", stateRetryAfter)
 		writeError(w, "the server is busy with other state requests, try again", http.StatusServiceUnavailable)
 		return
@@ -180,7 +181,14 @@ func (s *Session) serveState(w http.ResponseWriter, r *http.Request, steps state
 	}
 	w.Header().Set("Content-Type", StateMediaType)
 	w.Header().Add("Vary", "Accept")
+	if r.Method == http.MethodHead {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
 	_, _ = w.Write(data)
+	if compressed, ok := w.(*compressedResponse); ok {
+		_ = compressed.finishBody()
+	}
 }
 
 // stateEndedText is the reply text to a state request that ended

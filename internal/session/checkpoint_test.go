@@ -993,7 +993,7 @@ var sessionRewindRules = map[string]rewindRule{
 	"closed": rewindInfrastructure, "mu": rewindInfrastructure, "largeCommands": rewindInfrastructure, "presets": rewindInfrastructure, "presetSlot": rewindInfrastructure, "stateSlots": rewindInfrastructure,
 	"largeBodies": rewindInfrastructure, "streamMu": rewindInfrastructure, "stream": rewindInfrastructure, "publicOrigin": rewindInfrastructure, "places": rewindInfrastructure,
 	"saveProject": rewindInfrastructure, "logger": rewindInfrastructure,
-	"build": rewindInfrastructure, "persist": rewindInfrastructure, "serverStart": rewindInfrastructure,
+	"build": rewindInfrastructure, "persist": rewindInfrastructure, "serverStart": rewindInfrastructure, "sheds": rewindInfrastructure,
 	"clock": rewindReset, "speedReduction": rewindKeep,
 	"simulation": rewindRestore, "demand": rewindRestore,
 	// A rewind restores the project of the save point. When it restores a

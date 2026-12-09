@@ -107,8 +107,8 @@ func TestScannerLiteralsMatchTags(t *testing.T) {
 	_, members := wirePaths(t)
 	files := []string{
 		"boarding_state.go", "express_text.go",
-		"emergency_state.go", "emergency_stream.go", "express_wire.go", "fault_state.go", "fault_stream.go", "http.go", "incident_state.go", "incident_stream.go", "order_command.go", "order_state.go", "protocol.go",
-		"state_file.go", "stream_boardings.go", "stream_codec.go", "stream_frame.go",
+		"emergency_state.go", "emergency_stream.go", "express_wire.go", "fault_state.go", "fault_stream.go", "format_limits.go", "http.go", "incident_state.go", "incident_stream.go", "order_command.go", "order_state.go", "protocol.go",
+		"state_file.go", "stream_accept.go", "stream_boardings.go", "stream_codec.go", "stream_frame.go",
 		"state_http.go", "stream_service.go", "topology_decode.go", "../remote/client.go", "../remote/stream.go",
 	}
 	found, err := wirename.Mismatch(files, wirename.Names(members))

@@ -25,12 +25,7 @@ func compressResponse(next http.Handler) http.Handler {
 		writer.Reset(w)
 		response := &compressedResponse{ResponseWriter: w, writer: writer, bodyAllowed: r.Method != http.MethodHead}
 		defer func() {
-			if response.bodyAllowed {
-				if !response.wroteHeader {
-					response.WriteHeader(http.StatusOK)
-				}
-				_ = writer.Close()
-			}
+			_ = response.finishBody()
 			writer.Reset(io.Discard)
 			pool.Put(writer)
 		}()
@@ -43,6 +38,12 @@ type compressedResponse struct {
 	writer      *gzip.Writer
 	wroteHeader bool
 	bodyAllowed bool
+	closed      bool
+}
+
+// Unwrap returns the underlying ResponseWriter for http.ResponseController.
+func (w *compressedResponse) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
 }
 
 // WriteHeader selects compression before sending the status.
@@ -71,9 +72,16 @@ func (w *compressedResponse) Write(body []byte) (int, error) {
 	return w.writer.Write(body)
 }
 
-// finishBody sends the end of the compressed body. The later close by
-// compressResponse then writes nothing.
+// finishBody sends the end of the compressed body once. A later call or the
+// deferred cleanup in compressResponse is a no-op.
 func (w *compressedResponse) finishBody() error {
+	if w.closed || !w.bodyAllowed {
+		return nil
+	}
+	w.closed = true
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
 	return w.writer.Close()
 }
 

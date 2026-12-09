@@ -465,8 +465,14 @@ func (s *Session) streamHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Reserve admission through the upgrade to keep concurrent handshakes bounded.
 	p.mu.Lock()
-	if p.stopped || len(p.clients) >= streamConnections {
+	if p.stopped {
 		p.mu.Unlock()
+		writeError(w, "server stopping", http.StatusServiceUnavailable)
+		return
+	}
+	if len(p.clients) >= streamConnections {
+		p.mu.Unlock()
+		s.sheds.Add(1)
 		w.Header().Set("Retry-After", "1")
 		writeError(w, "state stream busy", http.StatusServiceUnavailable)
 		return

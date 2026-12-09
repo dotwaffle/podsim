@@ -880,3 +880,33 @@ func TestRunPublicOrigin(t *testing.T) {
 		t.Fatal("shutdown timed out")
 	}
 }
+
+func TestLoadStartProjectCleansStaleTempFiles(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	projectPath := filepath.Join(dir, "project.json")
+	if err := saveProject(projectPath, project.Default()); err != nil {
+		t.Fatal(err)
+	}
+	stale := filepath.Join(dir, ".podsim-project-stale.tmp")
+	other := filepath.Join(dir, ".other.tmp")
+	if err := os.WriteFile(stale, []byte("partial"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(other, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, _, err := loadStartProject(projectPath, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded == nil {
+		t.Fatal("loaded project is nil")
+	}
+	if _, err := os.Stat(stale); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale temp file still exists: %v", err)
+	}
+	if _, err := os.Stat(other); err != nil {
+		t.Fatalf("unrelated temp file removed: %v", err)
+	}
+}

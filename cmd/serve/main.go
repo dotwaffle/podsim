@@ -19,6 +19,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -211,6 +212,7 @@ func loadStartProject(path string, options []session.Option) (*session.CheckedPr
 	if path == "" {
 		return nil, options, nil
 	}
+	cleanProjectTemps(filepath.Dir(path))
 	loaded, err := loadProject(path)
 	if err != nil {
 		return nil, nil, err
@@ -218,6 +220,23 @@ func loadStartProject(path string, options []session.Option) (*session.CheckedPr
 	return &loaded, append(options, session.WithProjectSaver(func(config project.Config) error {
 		return saveProject(path, config)
 	})), nil
+}
+
+// cleanProjectTemps removes stale temporary project files left in directory by
+// a prior crashed save.
+func cleanProjectTemps(directory string) {
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() && strings.HasPrefix(name, ".podsim-project-") && strings.HasSuffix(name, ".tmp") {
+			if err := os.Remove(filepath.Join(directory, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				slog.Warn("Remove stale project temporary file", slog.String("file", name), slog.Any("error", err))
+			}
+		}
+	}
 }
 
 // logStartupStop logs a clean stop because ctx ended during startup.
@@ -235,7 +254,7 @@ func newServers(flags serveFlags, handler http.Handler) []namedServer {
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 	servers := []namedServer{{name: "application", server: application}}
@@ -527,5 +546,21 @@ func saveProject(path string, config project.Config) error {
 		return fmt.Errorf("replace project: %w", err)
 	}
 	remove = false
+	if err := syncDirectory(directory); err != nil {
+		return fmt.Errorf("sync project directory: %w", err)
+	}
 	return nil
+}
+
+func syncDirectory(path string) error {
+	dir, err := os.Open(path) // #nosec G304 -- The directory comes from the operator's -project path.
+	if err != nil {
+		return err
+	}
+	syncErr := dir.Sync()
+	closeErr := dir.Close()
+	if syncErr != nil {
+		return syncErr
+	}
+	return closeErr
 }
