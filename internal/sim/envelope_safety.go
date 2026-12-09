@@ -1,6 +1,10 @@
 package sim
 
-import "slices"
+import (
+	"cmp"
+	"maps"
+	"slices"
+)
 
 // envelopeLocationsPerPod is the capacity for envelope locations that
 // largeSafety starts with, for each pod.
@@ -201,11 +205,11 @@ func (r *envelopeReach) numberPlanes(clusters map[SafetyLocation][]SafetyLocatio
 		r.planeOf[index] = number(location)
 	}
 	// The clusters of a network are planes of its lanes, which have plane
-	// numbers now. Each other plane gets a number before planeClusters is
-	// made.
-	for location, cluster := range clusters {
+	// numbers now. Each other plane gets a number in deterministic order
+	// before planeClusters is made.
+	for _, location := range slices.SortedFunc(maps.Keys(clusters), compareSafetyLocations) {
 		number(location)
-		for _, plane := range cluster {
+		for _, plane := range clusters[location] {
 			number(plane)
 		}
 	}
@@ -225,6 +229,14 @@ func (r *envelopeReach) numberPlanes(clusters map[SafetyLocation][]SafetyLocatio
 		}
 		r.planeClusters[number(location)] = numbered
 	}
+}
+
+func compareSafetyLocations(a, b SafetyLocation) int {
+	return cmp.Or(
+		cmp.Compare(a.SeparationGroup, b.SeparationGroup),
+		cmp.Compare(a.From, b.From),
+		cmp.Compare(a.To, b.To),
+	)
 }
 
 // maneuverClusters returns the lanes of rule 2 for each lane of a maneuver

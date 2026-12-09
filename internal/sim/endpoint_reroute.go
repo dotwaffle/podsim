@@ -138,7 +138,6 @@ func (s *Simulation) endpointKeepsDetours(v *vehicle, route []Lane, berthEnd boo
 // move. It installs the route that the search returns. When endpointRoute
 // fails, it changes no simulation state and reports false.
 func (s *Simulation) rerouteToEndpoint(v *vehicle) bool {
-	defer s.leaveRouteView(s.enterRouteView(v))
 	route, ok := s.endpointRoute(v)
 	if !ok {
 		return false

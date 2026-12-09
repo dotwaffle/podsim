@@ -273,7 +273,7 @@ func TestParkingRoutesKeepRefusal(t *testing.T) {
 		}
 	}
 	// A valid project gets the refusal of the gaps that the caller gives.
-	stale := ParkingRoutes{topology: routeTopology(Default().Network), classes: fleetClasses(Default().Fleet), gaps: kept.gaps, kept: true}
+	stale := ParkingRoutes{topology: Default().Network, classes: fleetClasses(Default().Fleet), gaps: kept.gaps, kept: true}
 	if err := ValidateWith(Default(), Checked{Parking: &stale}); err == nil || err.Error() != refusal {
 		t.Fatalf("refusal = %v, want the refusal %s of the kept gaps", err, refusal)
 	}

@@ -300,6 +300,15 @@ func (s *Simulation) advanceDepots() {
 			taken[slot] = true
 		}
 	}
+	var assigned map[string]bool
+	if len(s.waiting) > 0 {
+		assigned = make(map[string]bool, len(s.waiting))
+		for i := range s.waiting {
+			if id := s.waiting[i].request.PodID; id != "" {
+				assigned[id] = true
+			}
+		}
+	}
 	for i := range s.vehicles {
 		v := &s.vehicles[i]
 		slot, ok := s.depotIdleSlot(v)
@@ -308,7 +317,7 @@ func (s *Simulation) advanceDepots() {
 		}
 		ahead := slot
 		ahead.slot--
-		if taken[ahead] || !v.inService() || v.faulted || v.Pod.Occupied || s.assigned(v.Pod.ID) {
+		if taken[ahead] || !v.inService() || v.faulted || v.Pod.Occupied || assigned[v.Pod.ID] {
 			continue
 		}
 		info := &s.depots.depots[ahead.depot]

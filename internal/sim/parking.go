@@ -17,9 +17,18 @@ var ErrBerthUnavailable = errors.New("destination berth is occupied or reserved"
 // pod needs the berth and the trip cannot board because of the faults.
 // Then the pod leaves, and the trip keeps its place in the queue with no pod.
 func (s *Simulation) clearBlockedBerths() {
+	var assigned map[string]bool
+	if len(s.waiting) > 0 {
+		assigned = make(map[string]bool, len(s.waiting))
+		for i := range s.waiting {
+			if id := s.waiting[i].request.PodID; id != "" {
+				assigned[id] = true
+			}
+		}
+	}
 	for i := range s.vehicles {
 		arrival := &s.vehicles[i]
-		if arrival.Pod.WaitReason != BerthOccupied || (!arrival.Pod.Occupied && arrival.RelocatingTo == "" && !s.assigned(arrival.Pod.ID)) {
+		if arrival.Pod.WaitReason != BerthOccupied || (!arrival.Pod.Occupied && arrival.RelocatingTo == "" && !assigned[arrival.Pod.ID]) {
 			continue
 		}
 		blocker := s.findVehicle(arrival.Pod.BlockedBy)
@@ -27,7 +36,7 @@ func (s *Simulation) clearBlockedBerths() {
 			continue
 		}
 		yields := s.emergencyOf(arrival) >= 0 && s.boardingLegFails(blocker)
-		if s.assigned(blocker.Pod.ID) && !yields {
+		if assigned[blocker.Pod.ID] && !yields {
 			continue
 		}
 		if !s.moveBlocker(blocker) {
@@ -36,6 +45,7 @@ func (s *Simulation) clearBlockedBerths() {
 		}
 		if yields {
 			s.unbindYieldedPod(blocker)
+			delete(assigned, blocker.Pod.ID)
 		}
 	}
 }

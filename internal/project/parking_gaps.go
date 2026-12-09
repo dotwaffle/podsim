@@ -2,7 +2,7 @@ package project
 
 import (
 	"fmt"
-	"reflect"
+	"math"
 	"slices"
 
 	"github.com/dotwaffle/podsim/internal/sim"
@@ -52,19 +52,78 @@ type ParkingRoutes struct {
 	kept     bool
 }
 
-// routeTopology returns network without the node positions and the lane
-// control points. The result shares the other members with network.
-func routeTopology(network sim.Network) sim.Network {
-	topology := network
-	topology.Nodes = slices.Clone(network.Nodes)
-	for index := range topology.Nodes {
-		topology.Nodes[index].Position = sim.Point{}
+// sameRouteTopology reports whether a and b have identical network members
+// other than node positions and lane control points, without allocating copies.
+func sameRouteTopology(a, b sim.Network) bool {
+	if !sameSliceShape(a.Nodes, b.Nodes) || !sameSliceShape(a.Lanes, b.Lanes) ||
+		!sameSliceShape(a.Stations, b.Stations) || !sameSliceShape(a.ManeuverGroups, b.ManeuverGroups) ||
+		!sameSliceShape(a.Depots, b.Depots) {
+		return false
 	}
-	topology.Lanes = slices.Clone(network.Lanes)
-	for index := range topology.Lanes {
-		topology.Lanes[index].Control = nil
+	for i := range a.Nodes {
+		if a.Nodes[i].ID != b.Nodes[i].ID {
+			return false
+		}
 	}
-	return topology
+	for i := range a.Lanes {
+		la, lb := a.Lanes[i], b.Lanes[i]
+		if la.VehicleClasses != lb.VehicleClasses || la.ID != lb.ID || la.From != lb.From || la.To != lb.To ||
+			math.Float64bits(la.SpeedLimit) != math.Float64bits(lb.SpeedLimit) ||
+			la.SeparationGroup != lb.SeparationGroup || la.StationID != lb.StationID || la.StationRole != lb.StationRole {
+			return false
+		}
+	}
+	for i := range a.Stations {
+		if !sameStation(a.Stations[i], b.Stations[i]) {
+			return false
+		}
+	}
+	for i := range a.ManeuverGroups {
+		ma, mb := a.ManeuverGroups[i], b.ManeuverGroups[i]
+		if ma.ID != mb.ID || ma.StationID != mb.StationID ||
+			!sameStringSlice(ma.LaneIDs, mb.LaneIDs) || !sameStringSlice(ma.BerthIDs, mb.BerthIDs) ||
+			!sameStringSlice(ma.ReverseLaneIDs, mb.ReverseLaneIDs) {
+			return false
+		}
+	}
+	for i := range a.Depots {
+		da, db := a.Depots[i], b.Depots[i]
+		if da.Station != db.Station || !sameSliceShape(da.Lanes, db.Lanes) {
+			return false
+		}
+		for j := range da.Lanes {
+			if !sameStringSlice(da.Lanes[j].BerthIDs, db.Lanes[j].BerthIDs) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func sameSliceShape[T any](a, b []T) bool {
+	return len(a) == len(b) && (a == nil) == (b == nil)
+}
+
+func sameStringSlice(a, b []string) bool {
+	return sameSliceShape(a, b) && slices.Equal(a, b)
+}
+
+func sameStation(a, b sim.Station) bool {
+	if a.VehicleClasses != b.VehicleClasses || a.ID != b.ID || a.Name != b.Name ||
+		a.Entry != b.Entry || a.Exit != b.Exit || a.ParkingOnly != b.ParkingOnly ||
+		!sameSliceShape(a.Berths, b.Berths) || !sameSliceShape(a.Banks, b.Banks) {
+		return false
+	}
+	if !slices.Equal(a.Berths, b.Berths) {
+		return false
+	}
+	for i := range a.Banks {
+		ba, bb := a.Banks[i], b.Banks[i]
+		if ba.ID != bb.ID || ba.Entry != bb.Entry || ba.Exit != bb.Exit || !sameStringSlice(ba.BerthIDs, bb.BerthIDs) {
+			return false
+		}
+	}
+	return true
 }
 
 // Gaps returns ParkingGaps(config). It reads the kept result when the key
@@ -77,8 +136,9 @@ func (p *ParkingRoutes) Gaps(config Config) []sim.ParkingGap {
 	if !config.Network.RouteCostsBounded() {
 		return config.Network.ParkingGaps(classes)
 	}
-	topology := routeTopology(config.Network)
-	if !p.kept || !slices.Equal(p.classes, classes) || !reflect.DeepEqual(p.topology, topology) {
+	if !p.kept || !slices.Equal(p.classes, classes) || !sameRouteTopology(p.topology, config.Network) {
+		topology := config.Network
+		topology.Nodes = slices.Clone(config.Network.Nodes)
 		p.topology, p.classes, p.gaps, p.kept = topology, classes, config.Network.ParkingGaps(classes), true
 	}
 	return slices.Clone(p.gaps)
