@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"time"
@@ -12,6 +13,10 @@ import (
 )
 
 func compare(opts options, scenario scenario) ([]result, error) {
+	return compareWithContext(context.Background(), opts, scenario)
+}
+
+func compareWithContext(ctx context.Context, opts options, scenario scenario) ([]result, error) {
 	var energy *energyModel
 	if opts.energyPath != "" {
 		var err error
@@ -90,8 +95,9 @@ func compare(opts options, scenario scenario) ([]result, error) {
 									pattern: arm.pattern, profile: arm.profile, band: arm.band, daily: arm.daily, dailyStartMinute: arm.dailyStartMinute,
 									scheduleID: id, queueLimit: opts.queueLimit, arrivalsFor: opts.arrivalsFor,
 									burstSize: opts.burstSize, sharingConsent: consent, sharingLimit: sharingArm.limit, sharingMode: sharingArm.mode,
-									sharingMaxStops: opts.sharingMaxStops,
-									waitRule:        waitRule, platoonPolicy: platoonPolicy, schedule: schedule, scenario: scenario,
+									sharingMaxStops: opts.sharingMaxStops, projectOnboardPickups: opts.projectOnboardPickups,
+									waitRule: waitRule, platoonPolicy: platoonPolicy, projectPlatoonLimit: opts.projectPlatoonLimit,
+									schedule: schedule, scenario: scenario,
 									stopWhenDrained: opts.stopWhenDrained,
 								})
 							}
@@ -102,18 +108,18 @@ func compare(opts options, scenario scenario) ([]result, error) {
 		}
 	}
 	inputs = fleetInputs(onboardInputs(experimentalInputs(inputs, opts), opts), fleets)
-	return runInputs(inputs, opts)
+	return runInputs(ctx, inputs, opts)
 }
 
 // runInputs runs the arms that the options select, and adds the values that
 // compare two arms.
-func runInputs(inputs []runInput, opts options) ([]result, error) {
+func runInputs(ctx context.Context, inputs []runInput, opts options) ([]result, error) {
 	var results []result
 	var err error
 	if opts.adaptiveLimit {
-		results, err = runAdaptive(adaptiveRun{inputs: inputs, workers: opts.workers, pastLimit: opts.pastLimit, run: run})
+		results, err = runAdaptive(ctx, adaptiveRun{inputs: inputs, workers: opts.workers, pastLimit: opts.pastLimit, run: runWithContext})
 	} else {
-		results, err = runComparisons(inputs, opts.workers)
+		results, err = runComparisons(ctx, inputs, opts.workers)
 	}
 	if err != nil {
 		return nil, err
@@ -122,8 +128,8 @@ func runInputs(inputs []runInput, opts options) ([]result, error) {
 	return results, nil
 }
 
-func runComparisons(inputs []runInput, workers int) ([]result, error) {
-	results, errs := runIndexed(inputs, workers, run)
+func runComparisons(ctx context.Context, inputs []runInput, workers int) ([]result, error) {
+	results, errs := runIndexed(ctx, inputs, workers, runWithContext)
 	for _, err := range errs {
 		if err != nil {
 			return nil, err
@@ -134,7 +140,7 @@ func runComparisons(inputs []runInput, workers int) ([]result, error) {
 
 // runIndexed calls call for each input, with at most workers calls at a
 // time. It returns the results and the errors in the order of inputs.
-func runIndexed[In, Out any](inputs []In, workers int, call func(In) (Out, error)) ([]Out, []error) {
+func runIndexed[In, Out any](ctx context.Context, inputs []In, workers int, call func(context.Context, In) (Out, error)) ([]Out, []error) {
 	results := make([]Out, len(inputs))
 	errs := make([]error, len(inputs))
 	jobs := make(chan int)
@@ -142,11 +148,19 @@ func runIndexed[In, Out any](inputs []In, workers int, call func(In) (Out, error
 	for range min(workers, len(inputs)) {
 		group.Go(func() {
 			for index := range jobs {
-				results[index], errs[index] = call(inputs[index])
+				if err := ctx.Err(); err != nil {
+					errs[index] = err
+					continue
+				}
+				results[index], errs[index] = call(ctx, inputs[index])
 			}
 		})
 	}
 	for index := range inputs {
+		if err := ctx.Err(); err != nil {
+			errs[index] = err
+			continue
+		}
 		jobs <- index
 	}
 	close(jobs)
@@ -168,15 +182,17 @@ type runInput struct {
 	// sharingMode is the sharing mode. Empty selects
 	// sim.DefaultSharedRideMode. sharingMaxStops is the stop limit of the drop-offs mode. Zero
 	// selects the default limit.
-	sharingMode     sim.SharedRideMode
-	sharingMaxStops int
-	onboardPickups  string
+	sharingMode           sim.SharedRideMode
+	sharingMaxStops       int
+	onboardPickups        string
+	projectOnboardPickups bool
 	// waitRule names a waitRuleValues key. Empty selects the default rule.
 	waitRule string
 	// platoonPolicy names a platoonPolicyValues key. Empty runs without
-	// platoons.
-	platoonPolicy      string
-	pickupReassignment string
+	// platoons unless projectPlatoonLimit is inherited from -project.
+	platoonPolicy       string
+	projectPlatoonLimit int
+	pickupReassignment  string
 	// fleetClass names the fleet of the arm. Empty leaves the result without
 	// a fleet class. See fleetInputs.
 	fleetClass       string
@@ -206,11 +222,15 @@ func (input *runInput) sharingSettings() (sim.SharedRideMode, int) {
 }
 
 func run(input runInput) (result, error) {
+	return runWithContext(context.Background(), input)
+}
+
+func runWithContext(ctx context.Context, input runInput) (result, error) {
 	arm, err := startArm(&input)
 	if err != nil {
 		return result{}, err
 	}
-	if err := arm.simulate(); err != nil {
+	if err := arm.simulate(ctx); err != nil {
 		return result{}, err
 	}
 	return arm.result(), nil
@@ -256,7 +276,7 @@ func configureRun(simulation *sim.Simulation, input *runInput, motion bool) (sim
 	if err := configureSharing(simulation, input); err != nil {
 		return 0, err
 	}
-	if err := configureOnboardPickups(simulation, input.onboardPickups); err != nil {
+	if err := configureOnboardPickups(simulation, input); err != nil {
 		return 0, err
 	}
 	simulation.SetExperimentRecords(true)
@@ -327,6 +347,14 @@ func configureWaitAndPlatoon(simulation *sim.Simulation, input *runInput) error 
 		}
 	}
 	if input.platoonPolicy == "" {
+		if input.projectPlatoonLimit >= sim.MinPlatoonLimit && input.fleetClass != "express" {
+			if err := simulation.SetPlatooning(sim.PlatooningVirtual); err != nil {
+				return fmt.Errorf("set project platoon policy: %w", err)
+			}
+			if err := simulation.SetPlatoonLimit(input.projectPlatoonLimit); err != nil {
+				return fmt.Errorf("set project platoon limit: %w", err)
+			}
+		}
 		return nil
 	}
 	platooning, ok := platoonPolicyValues[input.platoonPolicy]
@@ -396,8 +424,11 @@ func newArmRun(simulation *sim.Simulation, input *runInput, settings armSettings
 
 // simulate runs the ticks of the arm. It stops early when the arm stops
 // when drained and has drained.
-func (arm *armRun) simulate() error {
+func (arm *armRun) simulate(ctx context.Context) error {
 	for tick := range durationTicks(arm.input.duration) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		stop, err := arm.step(tick)
 		if err != nil || stop {
 			return err
@@ -699,6 +730,11 @@ func newRunMetrics(caseStudy scenario, schedule []scheduledRequest) (runMetrics,
 	return metrics, nil
 }
 
+// peakStoppedSpeed matches session.Metrics.StoppedVehicles and
+// observe.StationMonitor (distinct from traffic.go's 0.1 m/s stop-episode
+// hysteresis threshold).
+const peakStoppedSpeed = 0.01
+
 func (metrics *runMetrics) observe(state sim.Snapshot) {
 	station := metrics.monitor.Summarize(metrics.station, state)
 	metrics.peakPending = max(metrics.peakPending, len(state.Pending))
@@ -708,7 +744,7 @@ func (metrics *runMetrics) observe(state sim.Snapshot) {
 		if vehicle.Pod.Occupied {
 			passenger++
 		}
-		if vehicle.Pod.WaitReason != sim.NoWait && vehicle.Pod.Speed < 0.01 {
+		if vehicle.Pod.WaitReason != sim.NoWait && vehicle.Pod.Speed < peakStoppedSpeed {
 			stopped++
 		}
 	}

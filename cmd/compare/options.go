@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dotwaffle/podsim/internal/project"
 	"github.com/dotwaffle/podsim/internal/sim"
 )
 
@@ -65,8 +66,11 @@ type options struct {
 	stopWhenDrained bool
 	// adaptiveLimit skips the rates of a group more than pastLimit rates
 	// above the first rate at which a seed does not drain.
-	adaptiveLimit bool
-	pastLimit     int
+	adaptiveLimit         bool
+	pastLimit             int
+	given                 map[string]bool
+	projectOnboardPickups bool
+	projectPlatoonLimit   int
 }
 
 func parseOptions(args []string, stderr io.Writer) (options, error) {
@@ -82,6 +86,7 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	}
 	given := make(map[string]bool)
 	flags.Visit(func(set *flag.Flag) { given[set.Name] = true })
+	opts.given = given
 	opts.sharingConsentColumn = given["sharing-consent"]
 	opts.pickupReassignmentColumn = given["pickup-reassignment"]
 	for _, step := range optionSteps {
@@ -534,4 +539,41 @@ func validateLoads(loads []time.Duration, duration time.Duration) ([]time.Durati
 
 func isKnownPattern(pattern string) bool {
 	return slices.Contains(knownPatterns, pattern)
+}
+
+// applyProjectPolicies inherits unset policy flags from a -project file
+// without enabling optional report columns.
+func applyProjectPolicies(opts *options, source project.Config) {
+	if !opts.given["redistribution-policies"] {
+		if source.Redistribution {
+			opts.redistributionPolicies = []string{"on"}
+		} else {
+			opts.redistributionPolicies = []string{"off"}
+		}
+	}
+	if !opts.given["pickup-reassignment"] {
+		if bool(source.PickupReassignment) {
+			opts.pickupReassignment = []string{"on"}
+		} else {
+			opts.pickupReassignment = []string{"off"}
+		}
+	}
+	if !opts.given["sharing-consent"] && source.GeneratedOrderConsent != "" {
+		opts.sharingConsent = source.GeneratedOrderConsent
+	}
+	if !opts.given["sharing-limits"] && source.SharedRidePartyLimit > 0 {
+		opts.sharingLimits = []int{source.SharedRidePartyLimit}
+	}
+	if !opts.given["sharing-modes"] && source.SharedRideMode != "" {
+		opts.sharingModes = []sim.SharedRideMode{source.SharedRideMode}
+	}
+	if !opts.given["sharing-max-stops"] && source.SharedRideMaxStops > 0 {
+		opts.sharingMaxStops = source.SharedRideMaxStops
+	}
+	if !opts.given["onboard-pickups"] && source.OnboardPickups {
+		opts.projectOnboardPickups = true
+	}
+	if !opts.given["platoon-policies"] && source.PlatoonLimit >= sim.MinPlatoonLimit {
+		opts.projectPlatoonLimit = source.PlatoonLimit
+	}
 }

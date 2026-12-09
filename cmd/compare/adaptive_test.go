@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/csv"
 	"errors"
 	"fmt"
@@ -223,21 +224,21 @@ func TestArmSchedulerSeparatesPolicies(t *testing.T) {
 func TestRunAdaptiveKeepsInputOrder(t *testing.T) {
 	t.Parallel()
 	inputs := adaptiveFixture()
-	fakeRun := func(input runInput) (result, error) {
+	fakeRun := func(_ context.Context, input runInput) (result, error) {
 		return result{DemandBand: input.band, RequestEverySeconds: input.requestEvery.Seconds(), Seed: input.seed, Policy: input.policy, Drained: fixtureDrained(input)}, nil
 	}
 	for pastLimit, skipped := range fixtureSkipped {
 		var want []result
 		for _, input := range inputs {
 			if !slices.Contains(skipped, fixtureRate(input)) {
-				outcome, _ := fakeRun(input)
+				outcome, _ := fakeRun(t.Context(), input)
 				want = append(want, outcome)
 			}
 		}
 		for _, workers := range []int{1, 3, 64} {
 			t.Run(fmt.Sprintf("past limit %d workers %d", pastLimit, workers), func(t *testing.T) {
 				t.Parallel()
-				got, err := runAdaptive(adaptiveRun{inputs: inputs, workers: workers, pastLimit: pastLimit, run: fakeRun})
+				got, err := runAdaptive(t.Context(), adaptiveRun{inputs: inputs, workers: workers, pastLimit: pastLimit, run: fakeRun})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -250,13 +251,13 @@ func TestRunAdaptiveKeepsInputOrder(t *testing.T) {
 	t.Run("error", func(t *testing.T) {
 		t.Parallel()
 		failure := errors.New("arm failed")
-		failingRun := func(input runInput) (result, error) {
+		failingRun := func(ctx context.Context, input runInput) (result, error) {
 			if input.band == "late" && input.requestEvery == 30*time.Second {
 				return result{}, failure
 			}
-			return fakeRun(input)
+			return fakeRun(ctx, input)
 		}
-		if _, err := runAdaptive(adaptiveRun{inputs: inputs, workers: 3, pastLimit: 1, run: failingRun}); !errors.Is(err, failure) {
+		if _, err := runAdaptive(t.Context(), adaptiveRun{inputs: inputs, workers: 3, pastLimit: 1, run: failingRun}); !errors.Is(err, failure) {
 			t.Fatalf("runAdaptive() error = %v, want %v", err, failure)
 		}
 	})

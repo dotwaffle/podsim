@@ -161,8 +161,8 @@ func freshRunInput(opts options) (parkride.RunInput, error) {
 	if foundationErr := parkride.CheckFoundationProject(data); foundationErr != nil {
 		return parkride.RunInput{}, foundationErr
 	}
-	var config project.Config
-	if err = json.Unmarshal(data, &config, json.RejectUnknownMembers(true)); err != nil {
+	config, err := project.DecodeBytes(data)
+	if err != nil {
 		return parkride.RunInput{}, fmt.Errorf("decode project: %w", err)
 	}
 	if err = project.Validate(config); err != nil {

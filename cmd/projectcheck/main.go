@@ -2,10 +2,6 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
-	"encoding/json/jsontext"
-	jsonv2 "encoding/json/v2"
 	"errors"
 	"flag"
 	"fmt"
@@ -46,25 +42,15 @@ func readProject(path string) ([]byte, error) {
 		return nil, err
 	}
 	if len(data) > project.MaxFileBytes {
-		return nil, errors.New("project exceeds the 32 MiB input bound")
+		return nil, project.ErrFileTooLarge
 	}
 	return data, nil
 }
 
 // decodeProject decodes data as cmd/serve reads a -project file and as the
-// session project command reads its project. Member names match exactly,
-// the last of two equal names applies, and unknown members and a second
-// JSON value are errors.
+// session project command reads its project.
 func decodeProject(data []byte) (project.Config, error) {
-	decoder := jsontext.NewDecoder(bytes.NewReader(data), json.DefaultOptionsV1(), jsonv2.MatchCaseInsensitiveNames(false), jsonv2.RejectUnknownMembers(true))
-	var config project.Config
-	if err := jsonv2.UnmarshalDecode(decoder, &config); err != nil {
-		return project.Config{}, err
-	}
-	if _, err := decoder.ReadToken(); !errors.Is(err, io.EOF) {
-		return project.Config{}, errors.New("expected one JSON value")
-	}
-	return config, nil
+	return project.DecodeBytes(data)
 }
 
 func command(args []string, stdout io.Writer) error {

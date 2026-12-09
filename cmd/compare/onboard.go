@@ -52,11 +52,17 @@ func onboardInputs(inputs []runInput, opts options) []runInput {
 	return expanded
 }
 
-func configureOnboardPickups(simulation *sim.Simulation, policy string) error {
+func configureOnboardPickups(simulation *sim.Simulation, input *runInput) error {
+	policy := input.onboardPickups
 	if policy != "" && policy != "off" && policy != "on" {
 		return fmt.Errorf("unknown onboard pickup policy %q", policy)
 	}
-	if err := simulation.SetOnboardPickups(policy == "on"); err != nil {
+	enabled := policy == "on"
+	if policy == "" && input.projectOnboardPickups {
+		mode, _ := input.sharingSettings()
+		enabled = input.sharingLimit > 1 && mode == sim.SharedRideDropOffs
+	}
+	if err := simulation.SetOnboardPickups(enabled); err != nil {
 		return fmt.Errorf("set onboard pickups: %w", err)
 	}
 	return nil

@@ -62,7 +62,7 @@ func simulated(t *testing.T, input runInput) *armRun {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := arm.simulate(); err != nil {
+	if err := arm.simulate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	return arm

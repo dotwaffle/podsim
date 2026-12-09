@@ -1,12 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
-	"encoding/json/jsontext"
-	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -173,21 +169,9 @@ func readProject(path string) (project.Config, error) {
 // project.MaxFileBytes and refuses that byte, because a pipe or a growing
 // file has no size to check first.
 func decodeProject(name string, r io.Reader) (project.Config, error) {
-	data, err := io.ReadAll(io.LimitReader(r, project.MaxFileBytes+1))
+	config, err := project.Decode(r)
 	if err != nil {
 		return project.Config{}, fmt.Errorf("read project %s: %w", name, err)
-	}
-	if len(data) > project.MaxFileBytes {
-		return project.Config{}, fmt.Errorf("read project %s: project exceeds the %d MiB input bound", name, project.MaxFileBytes>>20)
-	}
-	// Member names match exactly. The other encoding/json rules stay.
-	decoder := jsontext.NewDecoder(bytes.NewReader(data), json.DefaultOptionsV1(), jsonv2.MatchCaseInsensitiveNames(false), jsonv2.RejectUnknownMembers(true))
-	var config project.Config
-	if err := jsonv2.UnmarshalDecode(decoder, &config); err != nil {
-		return project.Config{}, fmt.Errorf("read project %s: %w", name, err)
-	}
-	if _, err := decoder.ReadToken(); !errors.Is(err, io.EOF) {
-		return project.Config{}, fmt.Errorf("read project %s: expected one JSON value", name)
 	}
 	if err := project.Validate(config); err != nil {
 		return project.Config{}, fmt.Errorf("validate project %s: %w", name, err)
@@ -360,7 +344,7 @@ func demandSchedule(input scheduleInput) []scheduledRequest {
 	if input.pattern == "rail-services" {
 		return railServiceSchedule(input)
 	}
-	if input.pattern == "rail-arrivals" || input.pattern == "rail-services" {
+	if input.pattern == "rail-arrivals" {
 		return railDemandSchedule(input)
 	}
 	if input.pattern == "profile" {

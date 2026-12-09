@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -46,11 +47,12 @@ type screenPair struct {
 // Express pods of S, and W0 those of W. D and S, and S and W, differ in the
 // network too.
 var screenReferences = map[string][]string{
-	screenLondonFull:  {screenGeometry, screenExpress, screenSharedPlain, screenShared, screenWharfPlain, screenWharf},
-	screenSharedPlain: {screenShared},
-	screenExpress:     {screenShared},
-	screenWharfPlain:  {screenWharf},
-	screenShared:      {screenWharf},
+	screenLondonFull:         {screenGeometry, screenExpress, screenSharedPlain, screenShared, screenSharedCompactPlain, screenSharedCompact, screenWharfPlain, screenWharf},
+	screenSharedPlain:        {screenShared},
+	screenSharedCompactPlain: {screenSharedCompact},
+	screenExpress:            {screenShared},
+	screenWharfPlain:         {screenWharf},
+	screenShared:             {screenSharedCompact, screenWharf},
 }
 
 // screenResult is the result of a screen.
@@ -134,7 +136,7 @@ func screenCompare(candidate, reference screenArm, events []screenEvent) []scree
 }
 
 // runScreen runs the screen command: compare screen [flags].
-func runScreen(args []string, stdout, stderr io.Writer) int {
+func runScreen(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	opts, err := parseScreenOptions(args, stderr)
 	if errors.Is(err, flag.ErrHelp) {
 		return 0
@@ -143,7 +145,7 @@ func runScreen(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
-	report, err := screen(opts)
+	report, err := screen(ctx, opts)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 1
@@ -183,7 +185,7 @@ func writeScreenResults(report screenReport, output string, stdout, stderr io.Wr
 }
 
 // screen runs every arm and compares the pairs of screenReferences.
-func screen(opts screenOptions) (screenReport, error) {
+func screen(ctx context.Context, opts screenOptions) (screenReport, error) {
 	known := screenKnownLines(durationTicks(opts.hubMean))
 	configs, err := screenConfigs(opts.configs, known)
 	if err != nil {
@@ -212,7 +214,7 @@ func screen(opts screenOptions) (screenReport, error) {
 			}
 		}
 	}
-	arms, err := runScreenArms(inputs, opts.workers)
+	arms, err := runScreenArms(ctx, inputs, opts.workers)
 	if err != nil {
 		return screenReport{}, err
 	}

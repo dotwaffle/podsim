@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"slices"
 	"sync"
 
@@ -182,7 +183,7 @@ type adaptiveRun struct {
 	inputs    []runInput
 	workers   int
 	pastLimit int
-	run       func(runInput) (result, error)
+	run       func(context.Context, runInput) (result, error)
 }
 
 type armDone struct {
@@ -196,7 +197,7 @@ type armDone struct {
 // progress together. The results keep the input order, without the arms
 // that did not run. An arm that fails with an error counts as not drained,
 // and runAdaptive returns the error of the first such arm in input order.
-func runAdaptive(input adaptiveRun) ([]result, error) {
+func runAdaptive(ctx context.Context, input adaptiveRun) ([]result, error) {
 	scheduler := newArmScheduler(input.inputs, input.pastLimit)
 	jobs := make(chan int, len(input.inputs))
 	done := make(chan armDone)
@@ -204,7 +205,11 @@ func runAdaptive(input adaptiveRun) ([]result, error) {
 	for range min(input.workers, len(input.inputs)) {
 		workers.Go(func() {
 			for index := range jobs {
-				outcome, err := input.run(input.inputs[index])
+				if err := ctx.Err(); err != nil {
+					done <- armDone{index: index, err: err}
+					continue
+				}
+				outcome, err := input.run(ctx, input.inputs[index])
 				done <- armDone{index: index, result: outcome, err: err}
 			}
 		})
@@ -215,10 +220,15 @@ func runAdaptive(input adaptiveRun) ([]result, error) {
 		arm := <-done
 		running--
 		finished[arm.index] = &arm
-		running += queueArms(jobs, scheduler.finish(arm.index, arm.err == nil && arm.result.Drained))
+		if ctx.Err() == nil {
+			running += queueArms(jobs, scheduler.finish(arm.index, arm.err == nil && arm.result.Drained))
+		}
 	}
 	close(jobs)
 	workers.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return finishedResults(finished)
 }
 

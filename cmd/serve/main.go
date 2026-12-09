@@ -1,11 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"cmp"
 	"context"
-	"encoding/json"
-	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"flag"
@@ -476,22 +473,12 @@ func loadProject(path string) (session.CheckedProject, error) {
 // checks of the validation, so that the session does not prepare the
 // network again.
 func decodeProject(path string, r io.Reader) (session.CheckedProject, error) {
-	data, readErr := io.ReadAll(io.LimitReader(r, project.MaxFileBytes+1))
-	if len(data) > project.MaxFileBytes {
+	config, err := project.Decode(r)
+	if errors.Is(err, project.ErrFileTooLarge) {
 		return session.CheckedProject{}, fmt.Errorf("read project %s: file exceeds %d MiB", path, project.MaxFileBytes>>20)
 	}
-	var source io.Reader = bytes.NewReader(data)
-	if readErr != nil {
-		source = io.MultiReader(source, failedRead{readErr})
-	}
-	// Member names match exactly. The other encoding/json rules stay.
-	decoder := jsontext.NewDecoder(source, json.DefaultOptionsV1(), jsonv2.MatchCaseInsensitiveNames(false), jsonv2.RejectUnknownMembers(true))
-	var config project.Config
-	if err := jsonv2.UnmarshalDecode(decoder, &config); err != nil {
+	if err != nil {
 		return session.CheckedProject{}, fmt.Errorf("read project %s: %w", path, err)
-	}
-	if _, err := decoder.ReadToken(); !errors.Is(err, io.EOF) {
-		return session.CheckedProject{}, fmt.Errorf("read project %s: expected one JSON value", path)
 	}
 	checked, err := session.CheckProject(config)
 	if err != nil {

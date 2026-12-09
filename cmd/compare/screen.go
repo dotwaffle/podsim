@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -30,6 +31,10 @@ const (
 	// project with and without its Express pods.
 	screenShared      = "S"
 	screenSharedPlain = "S0"
+	// screenSharedCompact and screenSharedCompactPlain are the compact
+	// shared-track Express project with and without its Express pods.
+	screenSharedCompact      = "SC"
+	screenSharedCompactPlain = "SC0"
 	// screenWharf and screenWharfPlain are the shared-track Express project
 	// with the London Bridge and Canary Wharf line, with and without its
 	// Express pods.
@@ -79,7 +84,7 @@ func parseScreenOptions(args []string, stderr io.Writer) (screenOptions, error) 
 	flags.SetOutput(stderr)
 	seeds := flags.String("seeds", "1,2,3", "comma-separated seeds")
 	bands := flags.String("bands", "busy,quiet", "comma-separated bands: busy, quiet, or LondonFull band IDs")
-	configs := flags.String("configs", "LF,D0,D", "comma-separated configurations: LF, D0, D, S0, S, W0, W")
+	configs := flags.String("configs", "LF,D0,D", "comma-separated configurations: LF, D0, D, S0, S, SC0, SC, W0, W")
 	opts := screenOptions{}
 	flags.DurationVar(&opts.arrivals, "arrivals", 2*time.Hour, "simulated time with offered events")
 	flags.DurationVar(&opts.clear, "clear", 2*time.Hour, "longest simulated time after the arrivals")
@@ -109,7 +114,7 @@ func parseScreenOptions(args []string, stderr io.Writer) (screenOptions, error) 
 	opts.configs = strings.Split(*configs, ",")
 	for _, name := range opts.configs {
 		switch name {
-		case screenLondonFull, screenGeometry, screenExpress, screenShared, screenSharedPlain, screenWharf, screenWharfPlain:
+		case screenLondonFull, screenGeometry, screenExpress, screenShared, screenSharedPlain, screenSharedCompact, screenSharedCompactPlain, screenWharf, screenWharfPlain:
 		default:
 			return screenOptions{}, fmt.Errorf("unknown screen configuration %q", name)
 		}
@@ -273,9 +278,12 @@ func screenConfigs(names []string, known []screenLine) ([]screenConfig, error) {
 			config = scenarios.LondonFull()
 		case screenExpress, screenGeometry:
 			config = scenarios.LondonFullExpress()
-		case screenShared, screenSharedPlain, screenWharf, screenWharfPlain:
+		case screenShared, screenSharedPlain, screenSharedCompact, screenSharedCompactPlain, screenWharf, screenWharfPlain:
 			generate := scenarios.LondonFullShared.Generate
-			if name == screenWharf || name == screenWharfPlain {
+			switch name {
+			case screenSharedCompact, screenSharedCompactPlain:
+				generate = scenarios.LondonFullPaired.Generate
+			case screenWharf, screenWharfPlain:
 				generate = scenarios.LondonFullWharf.Generate
 			}
 			var err error
@@ -287,7 +295,7 @@ func screenConfigs(names []string, known []screenLine) ([]screenConfig, error) {
 		if err != nil {
 			return nil, fmt.Errorf("screen configuration %s: %w", name, err)
 		}
-		if name == screenGeometry || name == screenSharedPlain || name == screenWharfPlain {
+		if name == screenGeometry || name == screenSharedPlain || name == screenSharedCompactPlain || name == screenWharfPlain {
 			config = screenWithoutExpress(config)
 		}
 		config.Demand.Enabled = false
@@ -504,6 +512,10 @@ func screenUnsubmitted(count int) []screenOutcome {
 // runScreenArm runs one arm. A safety, contract, or accounting failure
 // stops the arm and sets Failure. Other errors stop the screen.
 func runScreenArm(input screenArmInput) (screenArm, error) {
+	return runScreenArmWithContext(context.Background(), input)
+}
+
+func runScreenArmWithContext(ctx context.Context, input screenArmInput) (screenArm, error) {
 	started := time.Now()
 	config := input.config.config
 	simulation, err := sim.NewFleetWithOrderContract(config.Network, config.Fleet, config.OrderContract)
@@ -531,13 +543,19 @@ func runScreenArm(input screenArmInput) (screenArm, error) {
 		classes[pod.ID] = pod.Class
 	}
 	next := 0
-	for tick := range input.arrivalTicks + input.clearTicks {
+	totalTicks := input.arrivalTicks + input.clearTicks
+	lastSampleTick := int64(0)
+	for tick := range totalTicks {
+		if err := ctx.Err(); err != nil {
+			return screenArm{}, err
+		}
 		for ; next < len(input.events) && input.events[next].Tick == tick; next++ {
 			arm.Outcomes[next] = screenOffer(simulation, input.events[next], screenOfferInput{split: split, services: services, consent: consent, queueLimit: input.queueLimit})
 		}
 		simulation.Step()
 		arm.Interrupted += len(simulation.DrainInterruptions())
-		if simulation.Tick()%input.checkTicks != 0 {
+		simTick := simulation.Tick()
+		if simTick%input.checkTicks != 0 && simTick != input.arrivalTicks && tick != totalTicks-1 {
 			continue
 		}
 		arm.Checks++
@@ -545,8 +563,10 @@ func runScreenArm(input screenArmInput) (screenArm, error) {
 			arm.Failure = failure
 			break
 		}
-		arm.Measures.sample(simulation.MetricsSnapshot(), screenSample{arrivalTicks: input.arrivalTicks, ticks: input.checkTicks, classes: classes})
-		if tick >= input.arrivalTicks && next == len(input.events) && screenOutstanding(simulation.MetricsSnapshot()) == 0 {
+		snap := simulation.MetricsSnapshot()
+		arm.Measures.sample(snap, screenSample{arrivalTicks: input.arrivalTicks, ticks: simTick - lastSampleTick, classes: classes})
+		lastSampleTick = simTick
+		if simTick >= input.arrivalTicks && next == len(input.events) && screenOutstanding(snap) == 0 {
 			break
 		}
 	}
@@ -699,8 +719,8 @@ func screenTimes(outcomes []screenOutcome, events []screenEvent, timings []sim.R
 
 // runScreenArms runs the arms with at most workers at a time, and returns
 // the results in the order of inputs.
-func runScreenArms(inputs []screenArmInput, workers int) ([]screenArm, error) {
-	results, errs := runIndexed(inputs, workers, runScreenArm)
+func runScreenArms(ctx context.Context, inputs []screenArmInput, workers int) ([]screenArm, error) {
+	results, errs := runIndexed(ctx, inputs, workers, runScreenArmWithContext)
 	return results, errors.Join(errs...)
 }
 
