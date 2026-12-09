@@ -450,8 +450,8 @@ func draftLaneLength(from, to, control any) float64 {
 	}
 	curve := sim.Point{X: number(member(control, "x")), Y: number(member(control, "y"))}
 	length, previous := 0.0, start
-	for i := 1; i <= 16; i++ {
-		t := float64(i) / 16
+	for i := 1; i <= 64; i++ {
+		t := float64(i) / 64
 		u := 1 - t
 		next := sim.Point{X: u*u*start.X + 2*u*t*curve.X + t*t*end.X, Y: u*u*start.Y + 2*u*t*curve.Y + t*t*end.Y}
 		length += math.Hypot(next.X-previous.X, next.Y-previous.Y)

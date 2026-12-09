@@ -1438,3 +1438,62 @@ test("createSigns draws a sign again when a station keeps its ID and changes its
   signs.update(slab("New Street"), 0, 0);
   assert.deepEqual(texts, ["Old Street", "New Street"]);
 });
+
+test("disposeWorld frees MultiMaterial sub-materials and unused shared materials once", () => {
+  const disposed = [];
+  const mat = (name, subMaterials) => ({ name, subMaterials, dispose() { disposed.push(name); } });
+  const subA = mat("shell"), subB = mat("glass"), multi = mat("pod-multi", [subA, subB]);
+  const shared = mat("beam"), unused = mat("slab");
+  const meshDisposals = [];
+  const mesh = (name, material) => ({ name, material, dispose(dontRecurse, disposeMaterials) { meshDisposals.push([name, dontRecurse, disposeMaterials]); } });
+  const textures = [{ dispose() { disposed.push("tex"); } }];
+  ride.disposeWorld({
+    meshes: [mesh("m1", multi), mesh("m2", shared), mesh("m3", shared)],
+    materials: [shared, unused],
+    textures,
+  });
+  assert.deepEqual(meshDisposals, [["m1", false, false], ["m2", false, false], ["m3", false, false]]);
+  assert.deepEqual(disposed.sort(), ["beam", "glass", "pod-multi", "shell", "slab", "tex"]);
+});
+
+test("createTileLayer caps concurrent tile loads, retries failed tiles, and pauses while hidden", () => {
+  const tiles = require("./tiles.js");
+  const prevTiles = globalThis.PodsimTiles, prevDoc = globalThis.document;
+  globalThis.PodsimTiles = tiles;
+  globalThis.document = { hidden: false };
+  try {
+    const loads = [];
+    class Mesh {
+      constructor(name) { this.name = name; this.disposed = false; this.enabled = true; }
+      setEnabled(v) { this.enabled = v; }
+      isDisposed() { return this.disposed; }
+      dispose() { this.disposed = true; }
+      freezeWorldMatrix() {}
+    }
+    class Texture {
+      constructor(url, _scene, _noMip, _invertY, _sampling, onLoad, onError) {
+        loads.push({ url, onLoad, onError });
+      }
+    }
+    Texture.TRILINEAR_SAMPLINGMODE = 3;
+    Texture.CLAMP_ADDRESSMODE = 0;
+    const B = { Mesh, VertexData: class { applyToMesh() {} }, StandardMaterial: class {}, Color3: class {}, Texture };
+    const geo = { latitude: 51.5074, longitude: -0.1278, radius: 6371000, projection: "equirectangular" };
+    const layer = ride.createTileLayer(B, {}, { geo }, { hidden: true }, { tint: false });
+    layer.update(0, 0);
+    assert.equal(loads.length, 4, "concurrent loads capped at 4");
+    const firstURL = loads[0].url;
+    loads[0].onError();
+    layer.update(0, 0);
+    assert.equal(loads.length, 5, "evicted failed tile frees a slot");
+    assert.equal(loads[4].url, firstURL, "failed tile is retried on the next update");
+    loads[1].onLoad();
+    globalThis.document.hidden = true;
+    layer.update(0, 0);
+    assert.equal(loads.length, 5, "hidden document does not start new tile requests");
+    layer.dispose();
+  } finally {
+    globalThis.PodsimTiles = prevTiles;
+    globalThis.document = prevDoc;
+  }
+});

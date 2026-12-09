@@ -35,6 +35,7 @@ func main() {
 	api.Set("requestTrip", js.FuncOf(page.requestTrip))
 	api.Set("passenger", js.FuncOf(page.passengerState))
 	api.Set("endTrip", js.FuncOf(page.endTrip))
+	api.Set("buildChanged", js.FuncOf(page.buildChanged))
 	js.Global().Set("podsimRide", api)
 	select {}
 }
@@ -228,4 +229,9 @@ func (p *ridePage) pods(js.Value, []js.Value) any {
 		return nil
 	}
 	return string(data)
+}
+
+// buildChanged reports whether the server started serving a newer web build.
+func (p *ridePage) buildChanged(js.Value, []js.Value) any {
+	return p.client.BuildChanged()
 }

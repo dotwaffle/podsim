@@ -192,7 +192,7 @@ description = "Test editor page, Go model client, game loader, and page shell"
 # fixture. PODSIM_REQUIRE_GO makes a missing Go a failure, so the check
 # task and CI stay strict.
 env = { PODSIM_REQUIRE_GO = "1" }
-run = "node --test web/editor-model_test.cjs web/place-search_test.cjs web/tiles_test.cjs web/simulation-map_test.cjs web/editor_test.cjs web/loader_test.cjs web/shell_test.cjs web/stream_test.cjs web/offline_test.cjs web/editor-history_test.cjs web/ride_test.cjs web/ride_platform_test.cjs web/ride_corridor_test.cjs web/ride_doors_test.cjs web/ride_service_test.cjs"
+run = "node --test web/editor-model_test.cjs web/place-search_test.cjs web/tiles_test.cjs web/simulation-map_test.cjs web/editor_test.cjs web/loader_test.cjs web/shell_test.cjs web/stream_test.cjs web/offline_test.cjs web/editor-history_test.cjs web/ride_test.cjs web/ride-platforms_test.cjs web/ride-corridor_test.cjs web/ride-doors_test.cjs web/ride-service_test.cjs web/wasm-smoke_test.cjs"
 
 # check runs qualify by itself, because its latency gates fail on a
 # loaded machine. test:race:other also runs by itself, because the Express

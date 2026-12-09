@@ -11,6 +11,16 @@
   const latitude = (y, count) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / count))) / DEGREE;
   const tileY = (lat, count) => (1 - Math.asinh(Math.tan(clamp(lat, -80, 80) * DEGREE)) / Math.PI) / 2 * count;
 
+  function geoToWorld(geo, lat, lon) {
+    const r = geo && Number.isFinite(geo.radius) ? geo.radius : RADIUS;
+    return { x: r * Math.cos(geo.latitude * DEGREE) * (lon - geo.longitude) * DEGREE, y: -r * (lat - geo.latitude) * DEGREE };
+  }
+
+  function worldToGeo(geo, x, y) {
+    const r = geo && Number.isFinite(geo.radius) ? geo.radius : RADIUS;
+    return { lat: geo.latitude - y / r / DEGREE, lon: geo.longitude + x / (r * Math.cos(geo.latitude * DEGREE)) / DEGREE };
+  }
+
   function validGeo(geo) {
     return geo && geo.projection === "equirectangular" && geo.radius === RADIUS &&
       Number.isFinite(geo.latitude) && Math.abs(geo.latitude) <= 80 && Number.isFinite(geo.longitude) && Math.abs(geo.longitude) <= 180;
@@ -170,7 +180,7 @@
     };
     return layer;
   }
-  const api = { RADIUS, TILE_SIZE, MAX_TILES, CACHE_TILES, CONCURRENCY, URL_TEMPLATE, validGeo, validMap, latitude, tileY, plan, strips, createLayer };
+  const api = { RADIUS, TILE_SIZE, MAX_TILES, CACHE_TILES, CONCURRENCY, URL_TEMPLATE, validGeo, validMap, latitude, tileY, geoToWorld, worldToGeo, plan, strips, createLayer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.PodsimTiles = api;
 })(typeof window !== "undefined" ? window : globalThis);

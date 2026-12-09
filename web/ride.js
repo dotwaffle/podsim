@@ -81,6 +81,7 @@
   const MAX_TILES_PER_RING = 64;
   // New tiles to request in each update, so a jump does not start a burst.
   // The rings ask in the order of TILE_RINGS, so the near tiles come first.
+  const MAX_TILE_INFLIGHT = 4;
   const TILE_REQUESTS_PER_UPDATE = 12;
   // The camera sees the ground at a low angle, so the tiles need anisotropic
   // filtering to stay sharp.
@@ -887,10 +888,16 @@
   // (x, y) in meters. It is the inverse of the equirectangular projection of
   // the project geography. World y points south.
   function worldToGeo(geo, x, y) {
+    if (root.PodsimTiles && typeof root.PodsimTiles.worldToGeo === "function") {
+      return root.PodsimTiles.worldToGeo(geo, x, y);
+    }
     return { lat: geo.latitude - y / RADIUS / DEGREE, lon: geo.longitude + x / (RADIUS * Math.cos(geo.latitude * DEGREE)) / DEGREE };
   }
 
   function geoToWorld(geo, lat, lon) {
+    if (root.PodsimTiles && typeof root.PodsimTiles.geoToWorld === "function") {
+      return root.PodsimTiles.geoToWorld(geo, lat, lon);
+    }
     return { x: (lon - geo.longitude) * DEGREE * RADIUS * Math.cos(geo.latitude * DEGREE), y: (geo.latitude - lat) * DEGREE * RADIUS };
   }
 
@@ -1990,7 +1997,27 @@
       attachTexture(B, scene, "textures/fabric.png", textured.seat),
       ...[skyCube, lights].filter(Boolean),
     ];
-    return { meshes, casters, receivers, pods, slabs, screens, textures, bays: platforms?.bays || [], platformViews: platforms?.platformViews };
+    return { meshes, materials: [beamMaterial, concrete, slabMaterial], casters, receivers, pods, slabs, screens, textures, bays: platforms?.bays || [], platformViews: platforms?.platformViews };
+  }
+
+  // disposeWorld frees every mesh, material (including MultiMaterial
+  // sub-materials and shared world materials), and texture without double
+  // disposal across rebuilds.
+  function disposeWorld(world) {
+    if (!world) return;
+    const materials = new Set(world.materials || []);
+    for (const mesh of world.meshes || []) {
+      const material = mesh.material;
+      if (material) {
+        materials.add(material);
+        if (Array.isArray(material.subMaterials)) {
+          for (const sub of material.subMaterials) if (sub) materials.add(sub);
+        }
+      }
+      mesh.dispose(false, false);
+    }
+    for (const material of materials) material.dispose?.(false, true);
+    for (const texture of world.textures || []) texture.dispose?.();
   }
 
   // setConcreteUVs gives mesh texture coordinates in meters for the
@@ -2142,33 +2169,49 @@
     const enabled = !!(tiles && tiles.validGeo(topology.geo) && (!topology.map || tiles.validMap(topology.map, topology.geo)));
     credit.hidden = !enabled;
     const meshes = new Map();
+    const maxInFlight = tiles && Number.isFinite(tiles.CONCURRENCY) ? tiles.CONCURRENCY : MAX_TILE_INFLIGHT;
+    let inFlight = 0;
+    function drop(key, entry) {
+      if (!entry.settled) {
+        entry.settled = true;
+        inFlight = Math.max(0, inFlight - 1);
+      }
+      if (!entry.mesh.isDisposed()) entry.mesh.dispose(false, true);
+      if (meshes.get(key) === entry) meshes.delete(key);
+    }
     function update(x, y) {
-      if (!enabled) return;
+      if (!enabled || root.document?.hidden) return;
       const wanted = new Map();
       // The far ring lies under the near ring.
       // A nearer ring draws after a farther ring, so it covers it.
       for (const ring of TILE_RINGS) {
         for (const tile of groundTiles(topology.geo, x, y, ring.zoom, ring.radius, MAX_TILES_PER_RING)) wanted.set(tile.key, { tile, layer: GROUND_LAYERS[ring.layer] });
       }
-      for (const [key, mesh] of meshes) {
-        if (!wanted.has(key)) { mesh.dispose(false, true); meshes.delete(key); }
+      for (const [key, entry] of [...meshes]) {
+        if (!wanted.has(key)) drop(key, entry);
       }
       let requests = 0;
       for (const [key, { tile, layer }] of wanted) {
-        if (meshes.has(key) || requests >= TILE_REQUESTS_PER_UPDATE) continue;
+        if (meshes.has(key) || requests >= TILE_REQUESTS_PER_UPDATE || inFlight >= maxInFlight) continue;
         requests++;
+        inFlight++;
         const mesh = new B.Mesh(`tile-${key}`, scene);
         const data = new B.VertexData();
         Object.assign(data, tileQuad(tile.rect, 0));
         data.applyToMesh(mesh);
         const material = new B.StandardMaterial(`tile-${key}`, scene);
         const url = tiles.URL_TEMPLATE.replace("{z}", tile.z).replace("{x}", tile.x).replace("{y}", tile.y);
-        // A missing map tile leaves the ground or a coarser tile visible.
+        // A missing map tile leaves the ground or a coarser tile visible,
+        // and evicts itself so a later update can retry it.
         mesh.setEnabled(false);
-        let failed = false;
+        const entry = { mesh, settled: false };
+        meshes.set(key, entry);
         material.diffuseTexture = new B.Texture(url, scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE,
-          () => { if (!failed && !mesh.isDisposed()) mesh.setEnabled(true); },
-          () => { failed = true; if (!mesh.isDisposed()) mesh.setEnabled(false); });
+          () => {
+            if (!entry.settled) { entry.settled = true; inFlight = Math.max(0, inFlight - 1); }
+            if (!mesh.isDisposed()) mesh.setEnabled(true);
+          },
+          () => { drop(key, entry); });
         material.diffuseTexture.wrapU = material.diffuseTexture.wrapV = B.Texture.CLAMP_ADDRESSMODE;
         material.diffuseTexture.anisotropicFilteringLevel = TILE_ANISOTROPY;
         if (look.tint) material.diffuseColor = color(B, TILE_TINT);
@@ -2179,11 +2222,10 @@
         mesh.receiveShadows = true;
         mesh.isPickable = false;
         mesh.freezeWorldMatrix();
-        meshes.set(key, mesh);
       }
     }
     function dispose() {
-      for (const mesh of meshes.values()) mesh.dispose(false, true);
+      for (const [key, entry] of [...meshes]) drop(key, entry);
       meshes.clear();
     }
     return { update, dispose, enabled };
@@ -2578,10 +2620,7 @@
       const text = ride.topology();
       if (!text) return false;
       const topology = JSON.parse(text);
-      if (world) {
-        for (const mesh of world.meshes) mesh.dispose(false, true);
-        for (const texture of world.textures) texture.dispose();
-      }
+      disposeWorld(world);
       if (tileLayer) tileLayer.dispose();
       world = buildWorld(B, scene, topology, podModel, look, sky, toSun);
       bayIndex = new Map((world.bays || []).map((bay) => [bay.berthID, bay]));
@@ -2603,6 +2642,7 @@
       // A pending fade can read a station of the old topology.
       autoMode.cancel();
       platform = null;
+      showCabin();
       lastTiles = 0;
       session = `${topology.serverStart}/${topology.epoch}/${topology.generation}`;
       version = -1;
@@ -2784,6 +2824,7 @@
     }
 
     engine.runRenderLoop(() => {
+      if (ride.buildChanged && ride.buildChanged()) { root.location.reload(); return; }
       const now = performance.now(), seconds = (now - lastTime) / 1000;
       lastTime = now;
       if (session === "" && !rebuild()) { show("Waiting for the server…"); return; }
@@ -2848,7 +2889,7 @@
       const shadowCenter = B.Vector3.FromArray(shadowFocus(camera.position.asArray(), camera.getDirection(B.Axis.Z).asArray(), SHADOW_AHEAD));
       const light = shadowCenter.subtract(sunDirection.scale(400));
       sun.position.fromArray(snapShadowCenter(light.asArray(), sunDirection.asArray(), SHADOW_FRUSTUM / SHADOW_MAP_SIZE));
-      if (focus.known && now - lastTiles >= TILE_UPDATE_MS) {
+      if (!root.document?.hidden && focus.known && now - lastTiles >= TILE_UPDATE_MS) {
         lastTiles = now;
         tileLayer.update(focus.x, focus.y);
         signs.update(world.slabs, camera.position.x, camera.position.z);
@@ -2857,14 +2898,15 @@
     });
 
     root.setInterval(() => {
+      if (root.document?.hidden) return;
       const draws = instrumentation.drawCallsCounter.current;
       diagnostics.textContent = `${engine.getFps().toFixed(0)} fps · bridge ${bridgeTime.toFixed(2)} ms · ${draws.toFixed(0)} draws · ${ids.length} pods · ${connected ? "connected" : `disconnected ${connectionError}`}`;
     }, 500);
-    root.setInterval(showHUD, HUD_INTERVAL_MS);
+    root.setInterval(() => { if (!root.document?.hidden) showHUD(); }, HUD_INTERVAL_MS);
     root.addEventListener("resize", () => engine.resize());
   }
 
-  const api = { POSE_FIELDS, lookOptions, lightLook, segmentIndex, segmentsNear, segmentsCross, convexHull, findHubs, deckGeometry, levelHeight, laneProfile, filletPlan, pieceProfile, uniqueLanes, miniMapArrow, snapShadowCenter, shadowFocus, stopPoints, shortLabel, placeLabels, skyLook, skyColor, cubeDirection, skyCubeFaces, podLightTexels, platformView, tripView, nearestStop, autoHop, createFader, createAutoMode, BEAM_TOP, GROUND_LAYERS, groundLayerOrder, toScene, worldToGeo, geoToWorld, groundTiles, tileQuad, nearestSlabs, yawOf, wrapAngle, newTurn, dampAngle, laneSamples, beamGeometry, guidewayProfiles, railGeometry, pillarPoints, stationSlabs, sceneBounds, writePodMatrix, doorFraction, writeDoorMatrix, parsePodModel, STRETCH_CUT, stretchZ, stretchPart, seatEye, choosePod, podLabel, springBack, seatFov, chaseEye, smoothPodYaws, formatSpeed, formatDistance, formatDuration, hudView, boxUVs, screenQuad, fitText, stopLadder, ladderItems, gaugeView, hudMode, waitText, drawText, drawGauge, drawLadder, drawSpeedScreen, drawRouteScreen, drawBanner, drawStationSign, attachTexture, createMiniMap, createSigns, start };
+  const api = { POSE_FIELDS, lookOptions, lightLook, segmentIndex, segmentsNear, segmentsCross, convexHull, findHubs, deckGeometry, levelHeight, laneProfile, filletPlan, pieceProfile, uniqueLanes, miniMapArrow, snapShadowCenter, shadowFocus, stopPoints, shortLabel, placeLabels, skyLook, skyColor, cubeDirection, skyCubeFaces, podLightTexels, platformView, tripView, nearestStop, autoHop, createFader, createAutoMode, BEAM_TOP, GROUND_LAYERS, groundLayerOrder, toScene, worldToGeo, geoToWorld, groundTiles, tileQuad, nearestSlabs, yawOf, wrapAngle, newTurn, dampAngle, laneSamples, beamGeometry, guidewayProfiles, railGeometry, pillarPoints, stationSlabs, sceneBounds, writePodMatrix, doorFraction, writeDoorMatrix, parsePodModel, STRETCH_CUT, stretchZ, stretchPart, seatEye, choosePod, podLabel, springBack, seatFov, chaseEye, smoothPodYaws, formatSpeed, formatDistance, formatDuration, hudView, boxUVs, screenQuad, fitText, stopLadder, ladderItems, gaugeView, hudMode, waitText, drawText, drawGauge, drawLadder, drawSpeedScreen, drawRouteScreen, drawBanner, drawStationSign, attachTexture, disposeWorld, createTileLayer, createMiniMap, createSigns, start };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.PodsimRide = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

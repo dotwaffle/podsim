@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const corridor = require("./ride_corridor.js");
+const corridor = require("./ride-corridor.js");
 const {geoToWorld, laneSamples} = require("./ride.js");
 const {validGeo} = require("./tiles.js");
 
@@ -53,9 +53,12 @@ test("The river and skyline follow the London reference when the projection orig
       }
       return false;
     };
-    assert.ok(near(northQuay,-2,.01), "water at the north quay");
+    assert.ok(near(northQuay,0.06,.01), "water at the north quay");
     assert.ok(near(tate,95,8), "Bankside chimney");
     assert.ok(near(dome,110,2), "cathedral lantern");
+    for (let i = 1; i < positions.length; i += 3) {
+      assert.ok(positions[i] >= 0, `corridor vertex ${i} sits below ground at y=${positions[i]}`);
+    }
     assert.equal(mesh.frozen, true);
     assert.equal(mesh.isPickable, false);
     assert.ok(indices.length / 3 < 12000);

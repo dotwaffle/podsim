@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ride = require("./ride.js");
-const doors = require("./ride_doors.js");
+const doors = require("./ride-doors.js");
 
 test("each plug door clears the shell before sliding and uncovers the full doorway", () => {
   const bytes = fs.readFileSync(path.join(__dirname, "pod.glb"));

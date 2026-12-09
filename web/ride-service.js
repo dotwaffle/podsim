@@ -2,12 +2,16 @@
 (function (root) {
   "use strict";
 
+  const BOARD_WIDTH = 2.05;
+  const BOARD_HEIGHT = 0.64;
+
   function nearbyBoards(rows, bays, names, x, z) {
     const boards = [];
     for (const service of rows) {
       const bay = bays.get(service.berth);
       if (!bay) continue;
-      const distance = Math.hypot(bay.x - x, bay.z - z);
+      const bx = bay.boardX ?? bay.x, bz = bay.boardZ ?? bay.z;
+      const distance = Math.hypot(bx - x, bz - z);
       if (distance > 65) continue;
       boards.push({ bay, service, distance, destination: names.get(service.destination) || service.destination || "" });
     }
@@ -17,7 +21,7 @@
   function createBoards(B, scene) {
     const signs = [];
     function makeSign() {
-      const plane = B.MeshBuilder.CreatePlane("bay-service", { width: 2.05, height: 0.64 }, scene);
+      const plane = B.MeshBuilder.CreatePlane("bay-service", { width: BOARD_WIDTH, height: BOARD_HEIGHT }, scene);
       const texture = new B.DynamicTexture("bay-service", { width: 512, height: 160 }, scene, true);
       const material = new B.StandardMaterial("bay-service", scene);
       material.emissiveTexture = texture;
@@ -35,7 +39,7 @@
         sign.plane.setEnabled(!!board);
         if (!board) return;
         const { bay, service, destination } = board;
-        sign.plane.position.set(bay.x, bay.height - 0.75, bay.z);
+        sign.plane.position.set(bay.boardX ?? bay.x, bay.boardY ?? (bay.height - 0.75), bay.boardZ ?? bay.z);
         const key = JSON.stringify([service.pod, service.status, destination]);
         if (sign.key === key) return;
         sign.key = key;
@@ -51,7 +55,7 @@
     };
   }
 
-  const api = { nearbyBoards, createBoards };
+  const api = { BOARD_WIDTH, BOARD_HEIGHT, nearbyBoards, createBoards };
   root.PodsimRideService = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

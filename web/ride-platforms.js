@@ -4,6 +4,9 @@
   // All dimensions are in meters in the parked pod's frame. Local x points
   // toward the door and local z points toward the nose.
   const SIGN = { right: 2.13, up: 2.28, along: 2.32, width: 1.12, height: 0.78, depth: 0.1 };
+  // Hang the bay service display under the canopy center so its Y-billboard
+  // clears the canopy posts, roof, sign post, pod body, and camera sightline.
+  const BOARD = { right: 1.85, up: 2.62, along: 0 };
   const CELL = 128;
   const steel = [0.26, 0.34, 0.38], concrete = [0.76, 0.77, 0.74], aluminum = [0.77, 0.82, 0.82];
   const teal = [0.09, 0.48, 0.5], amber = [0.96, 0.64, 0.16], charcoal = [0.19, 0.23, 0.25];
@@ -143,7 +146,8 @@
         maxNumber = Math.max(maxNumber, number);
         cards.push({ berth, number });
         const [x, height, z] = bayPoint(berth, SIGN.right, SIGN.up, SIGN.along);
-        bays.push({ stationID: station.id, berthID: berth.id, number, x, z, height });
+        const [boardX, boardY, boardZ] = bayPoint(berth, BOARD.right, BOARD.up, BOARD.along);
+        bays.push({ stationID: station.id, berthID: berth.id, number, x, z, height, boardX, boardY, boardZ });
       }
     }
     for (const [name, parkingOnly, matrices] of [["boarding islands", false, passenger], ["depot walks", true, depot]]) {

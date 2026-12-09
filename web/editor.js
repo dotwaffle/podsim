@@ -396,15 +396,15 @@
   }
 
   // curveLength gives the length of a lane from the positions of its nodes and
-  // its optional control point. For a curve, it adds the lengths of 16 straight
-  // parts of the curve.
+  // its optional control point. For a curve, it adds the lengths of 64 straight
+  // parts of the curve, matching the simulation polyline subdivision.
   function curveLength(curve) {
     const { from, to, control } = curve;
     if (!control) return Math.hypot(to.x - from.x, to.y - from.y);
     let length = 0;
     let previous = from;
-    for (let i = 1; i <= 16; i += 1) {
-      const t = i / 16;
+    for (let i = 1; i <= 64; i += 1) {
+      const t = i / 64;
       const u = 1 - t;
       const current = {
         x: u * u * from.x + 2 * u * t * control.x + t * t * to.x,
@@ -853,6 +853,9 @@
   // longitude in degrees, with the projection of geo: x is R cos(lat0)
   // (lon - lon0) and y is -R (lat - lat0), with the angles in radians.
   function projectPoint(geo, latitude, longitude) {
+    if (root.PodsimTiles && typeof root.PodsimTiles.geoToWorld === "function") {
+      return root.PodsimTiles.geoToWorld(geo, latitude, longitude);
+    }
     return { x: geo.radius * Math.cos(geo.latitude * DEGREE) * (longitude - geo.longitude) * DEGREE, y: -geo.radius * (latitude - geo.latitude) * DEGREE };
   }
 

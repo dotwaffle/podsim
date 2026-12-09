@@ -148,3 +148,23 @@ test("a compact platform camera stands on the deck and sees the pod below its sh
     }
   }
 });
+
+test("the bay service board sweeps clear of all platform parts and the pod body", () => {
+  const service = require("./ride-service.js");
+  const b = berth("b1", 25, -40, 0.35, 1.5);
+  const world = build([{ id: "s", berths: [b] }]);
+  const bay = world.bays[0];
+  const [boardRight, boardUp, boardAlong] = local(b, [bay.boardX, bay.boardY, bay.boardZ]);
+  const radius = service.BOARD_WIDTH / 2;
+  const halfHeight = service.BOARD_HEIGHT / 2;
+  const parts = platforms.platformParts(false);
+  for (const part of parts) {
+    const verticalOverlap = boardUp - halfHeight < part.up + part.height / 2 && boardUp + halfHeight > part.up - part.height / 2;
+    if (!verticalOverlap) continue;
+    const dx = Math.max(part.right - part.width / 2 - boardRight, 0, boardRight - (part.right + part.width / 2));
+    const dz = Math.max(part.along - part.length / 2 - boardAlong, 0, boardAlong - (part.along + part.length / 2));
+    assert.ok(Math.hypot(dx, dz) > radius, `service board sweep intersects ${part.name}`);
+  }
+  assert.ok(boardRight - radius > 0.75, "service board clears the pod body horizontally");
+  assert.ok(boardUp - halfHeight > 2.2, "service board clears the pod roof and platform sightline");
+});

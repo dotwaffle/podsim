@@ -183,17 +183,21 @@
         strip(0, 1, 0, 1, 0.18, 0x757773);
         for (const t of [0, 0.92]) strip(t, t + 0.08, 0, 1, 0.24, 0xadaca1);
       } else {
-        for (let j = 0; j < water.length; j++) strip(0, 1, bands[j], bands[j + 1], -2, water[j]);
+        // Keep river water and ripples above y = 0 so they never bleed under
+        // depth-write-disabled ground and map tile layers.
+        for (let j = 0; j < water.length; j++) strip(0, 1, bands[j], bands[j + 1], 0.06, water[j]);
         for (let j = 0; j < 13; j++) {
           const t = 0.03 + 0.86 * ((i * 37 + j * 73) % 101) / 101;
           const f = 0.03 + 0.93 * ((i * 23 + j * 47) % 103) / 103;
-          strip(t, t + 0.04, f, f + 0.003, -1.95, j % 3 === 0 ? 0x78958f : 0x648582);
+          strip(t, t + 0.04, f, f + 0.003, 0.08, j % 3 === 0 ? 0x78958f : 0x648582);
         }
       }
       for (const f of [0, 1]) {
         const rim = f === 0 ? -0.012 : 1.012;
-        const wall = [point(0, f, -2), point(1, f, -2), point(1, f, 0.5), point(0, f, 0.5)];
-        g.face(f === 1 ? wall.reverse() : wall, 0x8f8980);
+        const inner = [point(0, f, 0), point(1, f, 0), point(1, f, 0.5), point(0, f, 0.5)];
+        const outer = [point(1, rim, 0), point(0, rim, 0), point(0, rim, 0.5), point(1, rim, 0.5)];
+        g.face(f === 1 ? inner.reverse() : inner, 0x8f8980);
+        g.face(f === 1 ? outer.reverse() : outer, 0x8f8980);
         strip(0, 1, Math.min(f, rim), Math.max(f, rim), 0.5, 0xb8b1a3);
       }
     }

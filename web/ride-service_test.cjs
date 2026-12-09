@@ -21,3 +21,24 @@ test("each board uses its own berth, stop and status", () => {
     ["w1", "Bank", "Boarding"], ["w2", "Bank", "Held: Pod ahead"],
   ]);
 });
+
+test("createBoards places planes at boardX/boardY/boardZ when present", () => {
+  const { createBoards } = require("./ride-service.js");
+  const planes = [];
+  const B = {
+    Mesh: { BILLBOARDMODE_Y: 2 },
+    MeshBuilder: {
+      CreatePlane: () => {
+        const plane = { enabled: true, position: { set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, setEnabled(v) { this.enabled = v; } };
+        planes.push(plane);
+        return plane;
+      },
+    },
+    DynamicTexture: class { getContext() { return { fillRect() {}, fillText() {} }; } update() {} },
+    StandardMaterial: class {},
+  };
+  const update = createBoards(B, {});
+  update([{ bay: { berthID: "w1", x: 1, height: 2, z: 3, boardX: 10, boardY: 11, boardZ: 12 }, service: { pod: "01", status: "Boarding", doorsOpen: true }, destination: "Bank" }]);
+  assert.equal(planes.length, 1);
+  assert.deepEqual([planes[0].position.x, planes[0].position.y, planes[0].position.z], [10, 11, 12]);
+});
