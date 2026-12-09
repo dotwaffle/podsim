@@ -114,3 +114,13 @@ These data checks do not establish layout safety, fleet capacity, or a request r
 A generated project must pass normal project validation and layout checks.
 Resource-limit changes also require saved-state and stream maximum-size checks.
 The stream JSON and compressed limits are 65 MiB and 66 MiB.
+
+## Study tools and patches
+
+`station_footprint.py` edits generated LondonFull project JSON files to measure station footprints and test alternative approach and berth layouts offline.
+The remaining `.patch` files in this directory are optional study overlays for historical experiments documented in `docs/studies/`:
+
+- `corridor_fault_study.patch`: Waterloo-to-Bank corridor fault instrumentation.
+- `three_station_access.patch`: shorter access roads study overlay for three stations.
+- `bank_reserve_study.patch`, `station_admission_study.patch`, and `station_operations_study.patch`: historical instrumentation patches captured against earlier commits and retained as study records.
+- The landed `station_footprint_study.patch` and `station_qualification_study.patch` overlays live in git history.

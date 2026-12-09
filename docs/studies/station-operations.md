@@ -173,8 +173,8 @@ The combined design made local service worse at all three sites despite the near
 
 The [274 run results](../measurements/station-operations.csv) include the schedule IDs, counts, journey and wait times, and sampled diagnostics.
 A blank diagnostic means the probe did not collect it for that experiment.
-Use a temporary checkout with the current study files and set `dir` to an existing working directory.
-Apply the [footprint instrumentation](../../tools/londonfull/station_footprint_study.patch) first, then the [station operations instrumentation](../../tools/londonfull/station_operations_study.patch).
+Use a temporary checkout with the study files (at `e6ea20e6`, which retains `tools/londonfull/station_footprint_study.patch`) and set `dir` to an existing working directory.
+Apply the footprint instrumentation (`tools/londonfull/station_footprint_study.patch`) first, then the [station operations instrumentation](../../tools/londonfull/station_operations_study.patch).
 The first patch restores the original Harrow and Battersea access roads so the generated control matches the one in the table.
 The second patch adds the first-blocker probe, boarding experiments, and the departure hold to that checkout only.
 

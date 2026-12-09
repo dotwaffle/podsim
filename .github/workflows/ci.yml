@@ -6,6 +6,12 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish container image to GHCR
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -35,12 +41,18 @@ jobs:
         run: |
           echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
           echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
-      - name: Cache Go modules, build outputs, and lint analysis
+      - name: Cache Go modules
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.go-cache-paths.outputs.modules }}
+          key: gomod-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.lock', 'go.sum') }}
+          restore-keys: |
+            gomod-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache Go build outputs and lint analysis
         uses: actions/cache@v6
         with:
           path: |
             ${{ steps.go-cache-paths.outputs.build }}
-            ${{ steps.go-cache-paths.outputs.modules }}
             ~/.cache/golangci-lint
           key: go-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ matrix.task }}-${{ hashFiles('mise.lock', 'go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
@@ -51,10 +63,10 @@ jobs:
         run: mise run "$TASK"
 
   publish:
-    # Publish only a version tag or a manual run, and only after every
-    # check passed. A push to main runs the checks only.
+    # Publish only a version tag or a manual run with publish enabled, and
+    # only after every check passed. A push to main runs the checks only.
     needs: check
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish)
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:

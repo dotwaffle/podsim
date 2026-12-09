@@ -293,13 +293,14 @@ description = "Run the release soak of amendments A6 and A19 with the full check
 # each preset, and a run that the limit stops fails. The file lists the seeds
 # that finished, to show how far a stopped run got. Each run has its own file,
 # so a run that does not get the lock leaves the record of the run that holds it.
-# Amendment A16 adds the London Express preset to the default presets, and
-# row SX11 of the shared-track qualification adds the shared-track preset.
+# Amendment A16 adds the London Express preset to the default presets,
+# row SX11 of the shared-track qualification adds the shared-track preset,
+# and the shared-compact default and wharf variants run beside them.
 run = '''
 finished="${PODSIM_SOAK_FINISHED:-$(mktemp /tmp/podsim-soak-finished.XXXXXX)}"
 status=0
 PODSIM_SOAK_FINISHED="$finished" PODSIM_SOAK_SHAPE=seeds PODSIM_SOAK_EVERY_TICK=1 \
-  PODSIM_SOAK_PRESETS="${PODSIM_SOAK_PRESETS:-rail-hub,london-central,london-full:dedicated,london-full:shared}" mise run soak || status=$?
+  PODSIM_SOAK_PRESETS="${PODSIM_SOAK_PRESETS:-rail-hub,london-central,london-full:dedicated,london-full:shared,london-full:shared-compact,london-full:wharf}" mise run soak || status=$?
 echo "seeds that finished, from $finished (exit status $status):"
 cat "$finished"
 exit "$status"

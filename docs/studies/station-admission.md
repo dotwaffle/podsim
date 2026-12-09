@@ -657,7 +657,7 @@ The Go client supplied no browser frame or responsiveness measurements.
 ### Reproduce the native qualification layouts
 
 Use a temporary checkout of `7780936e` to reproduce the original comparison.
-The [native generator patch](../../tools/londonfull/station_qualification_study.patch) recreates both measured candidates.
+The native generator patch (`tools/londonfull/station_qualification_study.patch`, kept in git history at `e6ea20e6`) recreates both measured candidates.
 The fixtures include effective fault settings.
 
 ```sh

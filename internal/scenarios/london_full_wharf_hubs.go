@@ -49,10 +49,11 @@ func wharfHubsRoutes() []sharedTrackRoute {
 }
 
 // generateLondonFullSharedExpressWharfHubs returns the opt-in LondonFull
-// Shared Express Wharf Hubs preset without a cache. It is LondonFull Shared
-// Express Wharf with two more Express pairs on shared track, London Bridge
-// and Waterloo, and Waterloo and Canary Wharf. The two Express networks of
-// the wharf preset become one, and its 32 Express pods serve all services.
+// Shared Express Wharf Hubs preset without a cache. It extends LondonFull
+// Shared Express Wharf with two additional shared-track Express pairs
+// (London Bridge to Waterloo and Waterloo to Canary Wharf), connecting the
+// two Express networks into one network whose 32 Express pods serve all four
+// hub pairs (eight directed services).
 func generateLondonFullSharedExpressWharfHubs() (project.Config, error) {
 	config, err := GenerateLondonFull()
 	if err != nil {

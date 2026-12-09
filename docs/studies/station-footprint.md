@@ -174,9 +174,9 @@ The 16 Express parking berths beside Waterloo are independent berths.
 
 ## Reproduce
 
-Use a temporary checkout with the study files.
+Use a temporary checkout with the study files (at `e6ea20e6`, which retains `tools/londonfull/station_footprint_study.patch`).
 Set `dir` to a working directory for the study files.
-The [study instrumentation](../../tools/londonfull/station_footprint_study.patch) restores the access roads that the measurements used at Harrow and Battersea.
+The study instrumentation (`tools/londonfull/station_footprint_study.patch`) restores the access roads that the measurements used at Harrow and Battersea.
 
 ```sh
 git apply tools/londonfull/station_footprint_study.patch
