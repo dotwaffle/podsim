@@ -155,16 +155,34 @@ linters:
             - "**/internal/observe/**"
             - "**/internal/remote/**"
             - "**/internal/view/**"
+            - "**/internal/editormodel/**"
+            - "**/internal/ride/**"
             - "**/cmd/podsim/**"
+            - "**/cmd/editormodel/**"
+            - "**/cmd/ride/**"
           deny:
             - pkg: gocloud.dev
-              desc: Cloud storage belongs in internal/statestore and cmd/serve.
+              desc: Cloud storage belongs in server-only packages.
             - pkg: github.com/aws
-              desc: Cloud storage belongs in internal/statestore and cmd/serve.
+              desc: Cloud storage belongs in server-only packages.
             - pkg: cloud.google.com
-              desc: Cloud storage belongs in internal/statestore and cmd/serve.
+              desc: Cloud storage belongs in server-only packages.
             - pkg: github.com/dotwaffle/podsim/internal/statestore
               desc: The browser build must not link the state store.
+        wasm-no-scenarios:
+          list-mode: lax
+          files:
+            - "!$test"
+            - "**/internal/remote/**"
+            - "**/internal/view/**"
+            - "**/internal/editormodel/**"
+            - "**/internal/ride/**"
+            - "**/cmd/podsim/**"
+            - "**/cmd/editormodel/**"
+            - "**/cmd/ride/**"
+          deny:
+            - pkg: github.com/dotwaffle/podsim/internal/scenarios
+              desc: The browser builds must not link the preset scenario data.
 
   exclusions:
     rules:

@@ -188,7 +188,7 @@ func TestFileAndDirectoryModes(t *testing.T) {
 				t.Fatal(err)
 			}
 			mustWrite(t, store, []byte("saved state"))
-			// fileblob would use 0666 for files and 0777 for directories.
+			// Files must have mode 0600 and directories 0700 (masked by umask).
 			for _, key := range []string{StateKey, PreviousKey, rejectedKeyAt(0)} {
 				if got := permissions(t, filepath.Join(root, "a", key)); got != 0o600 {
 					t.Errorf("mode of %s = %#o, want 0600", key, got)
@@ -205,9 +205,9 @@ func TestFileAndDirectoryModes(t *testing.T) {
 }
 
 // TestTemporaryFileInBucket sets TMPDIR, so it does not run in parallel.
-// Without NoTempDir, fileblob makes the temporary file in os.TempDir. The
-// rename then fails when os.TempDir is on a different file system, and
-// RemoveTemporaries cannot find a file that a killed write left.
+// Making the temporary file in os.TempDir would fail the rename when
+// os.TempDir is on a different file system, and RemoveTemporaries could not
+// find a file that a killed write left.
 func TestTemporaryFileInBucket(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))

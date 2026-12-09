@@ -1,6 +1,6 @@
-// Package statestore keeps the saved session state in a gocloud.dev blob
-// bucket. The server links only the fileblob driver, so only file:// URLs
-// open. The browser build must not import this package.
+// Package statestore keeps the saved session state in local files under a
+// configured directory. Only file:// URLs open. The browser build must not
+// import this package.
 package statestore
 
 import (
@@ -19,10 +19,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
-
-	"gocloud.dev/blob"
-	"gocloud.dev/blob/fileblob"
-	"gocloud.dev/gcerrors"
 
 	"github.com/dotwaffle/podsim/internal/session"
 )
@@ -45,20 +41,19 @@ const (
 
 	// sessionPrefix starts each key that the store writes.
 	sessionPrefix = "session."
-	// temporarySuffix ends the name of each temporary file of fileblob.
+	// temporarySuffix ends the name of each temporary file during writes.
 	temporarySuffix = ".tmp"
 
-	contentType = "application/gzip"
-	fileMode    = 0o600
-	dirMode     = 0o700
+	fileScheme = "file"
+	fileMode   = 0o600
+	dirMode    = 0o700
 )
 
-// Store keeps the saved session state in a blob bucket. The session calls
+// Store keeps the saved session state in a local directory. The session calls
 // it from one goroutine at a time.
 type Store struct {
-	bucket   *blob.Bucket
 	location string
-	// root is the directory of the bucket. prefix is the key prefix from
+	// root is the directory of the store. prefix is the key prefix from
 	// the URL.
 	root   string
 	prefix string
@@ -83,10 +78,8 @@ var _ session.StateStore = (*Store)(nil)
 // podsim directory, and prefix=podsim- puts podsim- in front of each file
 // name. Open makes the directory with mode 0700 when it does not exist.
 //
-// Other schemes go to blob.DefaultURLMux, which has no drivers in this
-// build. The error text holds the URL without user information and query
-// values. For a scheme with a driver, the text of the cause can hold the
-// full URL.
+// Other schemes are rejected. The error text holds the URL without user
+// information and query values.
 func Open(ctx context.Context, rawURL string) (*Store, error) {
 	store, err := open(ctx, rawURL)
 	if err != nil {
@@ -108,24 +101,15 @@ func open(ctx context.Context, rawURL string) (*Store, error) {
 	switch u.Scheme {
 	case "":
 		return nil, errors.New("the URL needs a scheme, as in file:///var/lib/podsim")
-	case fileblob.Scheme:
+	case fileScheme:
 		return openFile(ctx, u)
-	}
-	// The error of OpenBucketURL for a scheme with no driver holds the
-	// full URL, so check the scheme first.
-	mux := blob.DefaultURLMux()
-	if !mux.ValidBucketScheme(u.Scheme) {
+	default:
 		return nil, fmt.Errorf("no driver registered for scheme %q", u.Scheme)
 	}
-	bucket, err := mux.OpenBucketURL(ctx, u)
-	if err != nil {
-		return nil, err
-	}
-	return newStore(bucket, Redact(rawURL)), nil
 }
 
-// openFile checks the rules for a file URL, then opens the bucket through
-// a private URLMux with safe fileblob options.
+// openFile checks the rules for a file URL, then ensures the root directory
+// exists with mode 0700.
 func openFile(ctx context.Context, u *url.URL) (*Store, error) {
 	if u.User != nil || u.Host != "" {
 		return nil, errors.New("a file URL needs an empty host, as in file:///var/lib/podsim")
@@ -141,41 +125,31 @@ func openFile(ctx context.Context, u *url.URL) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
 	root = filepath.Clean(root)
 	existing := existingAncestor(root)
-	mux := new(blob.URLMux)
-	mux.RegisterBucket(fileblob.Scheme, &fileblob.URLOpener{Options: fileblob.Options{
-		CreateDir:   true,
-		DirFileMode: dirMode,
-		NoTempDir:   true,
-		Metadata:    fileblob.MetadataDontWrite,
-	}})
-	// The URLMux does not remove an empty prefix parameter, and fileblob
-	// rejects it. So the opener gets a URL with no query.
-	bucket, err := mux.OpenBucketURL(ctx, &url.URL{Scheme: fileblob.Scheme, Path: u.Path})
+	if mkdirErr := os.MkdirAll(root, dirMode); mkdirErr != nil { // #nosec G703 -- Create the administrator-selected state root.
+		return nil, mkdirErr
+	}
+	info, err := os.Stat(root) // #nosec G703 -- Verify the administrator-selected state root is a directory.
 	if err != nil {
 		return nil, err
 	}
-	if prefix != "" {
-		bucket = blob.PrefixedBucket(bucket, prefix)
+	if !info.IsDir() {
+		return nil, fmt.Errorf("%s is not a directory", root)
 	}
 	separator := string(filepath.Separator)
-	store := newStore(bucket, strings.TrimSuffix(root, separator)+separator+filepath.FromSlash(prefix))
-	store.root = root
-	store.prefix = prefix
-	store.existing = existing
-	return store, nil
-}
-
-// newStore returns a store for bucket with the default clock and hooks.
-func newStore(bucket *blob.Bucket, location string) *Store {
 	return &Store{
-		bucket:   bucket,
-		location: location,
+		location: strings.TrimSuffix(root, separator) + separator + filepath.FromSlash(prefix),
+		root:     root,
+		prefix:   prefix,
+		existing: existing,
 		now:      time.Now,
 		syncDir:  syncDirectory,
 		logger:   slog.Default(),
-	}
+	}, nil
 }
 
 // filePrefix returns the key prefix from the query of a file URL. It
@@ -201,9 +175,9 @@ func filePrefix(rawQuery string) (string, error) {
 }
 
 // checkPrefix checks that prefix is a clean relative slash path with a
-// small set of characters. fileblob then keeps each key as it is in the
-// file path, so the store knows which directory to sync, and List gives
-// the keys back unchanged.
+// small set of characters. Each key then maps directly to a path under root,
+// so the store knows which directory to sync and listing returns unchanged
+// keys.
 func checkPrefix(prefix string) error {
 	if prefix == "" {
 		return nil
@@ -211,8 +185,6 @@ func checkPrefix(prefix string) error {
 	if strings.ContainsFunc(prefix, notPrefixRune) {
 		return fmt.Errorf("prefix %q can have only A-Z, a-z, 0-9, '.', '_', '-' and '/'", prefix)
 	}
-	// fileblob reads "__" in a listed path as the start of an escape, so
-	// List would not find the keys.
 	for _, part := range []string{"..", "__"} {
 		if strings.Contains(prefix, part) {
 			return fmt.Errorf("prefix %q cannot have %q", prefix, part)
@@ -249,8 +221,7 @@ func existingAncestor(dir string) string {
 }
 
 // Location returns the path that the store puts in front of each key, for
-// example /var/lib/podsim/ or /var/lib/podsim/podsim-. For a bucket that is
-// not a directory, it returns the redacted URL.
+// example /var/lib/podsim/ or /var/lib/podsim/podsim-.
 func (s *Store) Location() string {
 	return s.location
 }
@@ -264,7 +235,7 @@ func (s *Store) Read(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	defer func() { _ = reader.Close() }()
-	data, err := io.ReadAll(io.LimitReader(reader, session.MaxStateBytes+1))
+	data, err := io.ReadAll(io.LimitReader(contextReader{ctx: ctx, r: reader}, session.MaxStateBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", StateKey, err)
 	}
@@ -298,7 +269,7 @@ func (s *Store) Reject(ctx context.Context) error {
 	if err := s.copyKey(ctx, key, StateKey); err != nil {
 		return fmt.Errorf("reject saved state: %w", err)
 	}
-	if err := s.bucket.Delete(ctx, StateKey); err != nil {
+	if err := s.deleteKey(ctx, StateKey); err != nil {
 		return fmt.Errorf("reject saved state: delete %s: %w", StateKey, err)
 	}
 	if err := s.syncDirs(StateKey); err != nil {
@@ -332,7 +303,7 @@ func (s *Store) RemoveTemporaries(ctx context.Context) (int, error) {
 		if !strings.HasSuffix(key, temporarySuffix) {
 			continue
 		}
-		if err := s.bucket.Delete(ctx, key); err != nil {
+		if err := s.deleteKey(ctx, key); err != nil {
 			return removed, fmt.Errorf("delete %s: %w", key, err)
 		}
 		removed++
@@ -340,11 +311,9 @@ func (s *Store) RemoveTemporaries(ctx context.Context) (int, error) {
 	return removed, nil
 }
 
-// Close closes the bucket.
+// Close satisfies the store lifecycle contract. The directory store holds no
+// open handles between calls.
 func (s *Store) Close() error {
-	if err := s.bucket.Close(); err != nil {
-		return fmt.Errorf("close state store: %w", err)
-	}
 	return nil
 }
 
@@ -364,17 +333,30 @@ func Redact(rawURL string) string {
 	return redacted.String()
 }
 
+// keyPath returns the file system path for key under the store root and prefix.
+func (s *Store) keyPath(key string) string {
+	return filepath.Join(s.root, filepath.FromSlash(s.prefix+key))
+}
+
 // openKey opens key for reading. The error wraps fs.ErrNotExist when the
 // key does not exist.
-func (s *Store) openKey(ctx context.Context, key string) (*blob.Reader, error) {
-	reader, err := s.bucket.NewReader(ctx, key, nil)
-	if gcerrors.Code(err) == gcerrors.NotFound {
-		return nil, fmt.Errorf("read %s: %w", key, fs.ErrNotExist)
+func (s *Store) openKey(ctx context.Context, key string) (*os.File, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("read %s: %w", key, err)
 	}
+	file, err := os.Open(filepath.Clean(s.keyPath(key))) // #nosec G703 -- Read internal key under administrator-selected root and checked prefix.
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", key, err)
 	}
-	return reader, nil
+	return file, nil
+}
+
+// deleteKey removes the file for key.
+func (s *Store) deleteKey(ctx context.Context, key string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return os.Remove(s.keyPath(key)) // #nosec G703 -- Delete internal key under administrator-selected root and checked prefix.
 }
 
 // copyKey copies src to dst through put. It streams the data, so it can
@@ -399,55 +381,80 @@ func (s *Store) put(ctx context.Context, key string, src io.Reader) error {
 	return nil
 }
 
-// writeFile writes src to key through a temporary file with mode 0600, and
-// syncs that file before fileblob renames it to the key. On any error it
-// cancels the write before it closes the writer. fileblob then removes the
-// temporary file and keeps the old file. A Close with a live context would
-// rename the partial file over the old one.
+// writeFile writes src to key through a temporary file with mode 0600 in the
+// same directory, syncs that file, and renames it into place. On any error
+// before the rename succeeds, it removes the temporary file and keeps the old
+// file intact.
 func (s *Store) writeFile(ctx context.Context, key string, src io.Reader) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	var file *os.File
-	writer, err := s.bucket.NewWriter(ctx, key, &blob.WriterOptions{
-		ContentType: contentType,
-		// Only get the file here. Fallible work runs below so a failure
-		// cancels the write before Close can publish the partial file.
-		BeforeWrite: func(as func(any) bool) error {
-			as(&file)
-			return nil
-		},
-	})
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	target := s.keyPath(key)
+	dir := filepath.Dir(target)
+	if err := os.MkdirAll(dir, dirMode); err != nil { // #nosec G703 -- Create checked prefix directories under administrator-selected root.
+		return err
+	}
+	temp, err := os.CreateTemp(dir, filepath.Base(target)+".*"+temporarySuffix)
 	if err != nil {
 		return err
 	}
-	if err := copySynced(writer, file, src); err != nil {
-		cancel()
-		_ = writer.Close()
+	tempName := temp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tempName) // #nosec G703 -- Clean up our own temporary file on failed write.
+		}
+	}()
+	if err := copySynced(ctx, temp, src); err != nil {
+		_ = temp.Close()
 		return err
 	}
-	return writer.Close()
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := os.Rename(tempName, target); err != nil { // #nosec G703 -- Atomically commit our temporary file to the internal key path.
+		return err
+	}
+	cleanup = false
+	return nil
 }
 
-// copySynced sets the mode of file, copies src to writer, and syncs file.
-// file is the temporary file under writer.
-func copySynced(writer io.Writer, file *os.File, src io.Reader) error {
-	if file == nil {
-		return errors.New("the bucket gave no *os.File")
-	}
+// copySynced sets the mode of file, copies src to file while respecting ctx,
+// and syncs file.
+func copySynced(ctx context.Context, file *os.File, src io.Reader) error {
 	if err := file.Chmod(fileMode); err != nil {
 		return err
 	}
-	if _, err := io.Copy(writer, src); err != nil {
+	if _, err := io.Copy(file, contextReader{ctx: ctx, r: src}); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return file.Sync()
 }
 
+// contextReader stops reading when ctx is done.
+type contextReader struct {
+	ctx context.Context //nolint:containedctx // Short-lived io.Reader adapter inside Read/writeFile.
+	r   io.Reader
+}
+
+func (c contextReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
+}
+
 // syncDirs syncs the directory of the file for key. Until the first sync
 // succeeds, it also syncs each parent up to s.existing. The directories
-// that Open or fileblob made then stay after a power loss.
+// that Open or writeFile made then stay after a power loss.
 func (s *Store) syncDirs(key string) error {
-	dir := filepath.Dir(filepath.Join(s.root, filepath.FromSlash(s.prefix+key)))
+	dir := filepath.Dir(s.keyPath(key))
 	last := dir
 	if !s.parentsSynced.Load() {
 		last = s.existing
@@ -488,7 +495,7 @@ func (s *Store) pruneRejected(ctx context.Context, keep string) error {
 	keys = slices.DeleteFunc(keys, func(key string) bool { return !isRejectedKey(key) || key == keep })
 	var errs []error
 	for _, key := range keys[:max(0, len(keys)-(keepRejected-1))] {
-		if err := s.bucket.Delete(ctx, key); err != nil {
+		if err := s.deleteKey(ctx, key); err != nil {
 			errs = append(errs, fmt.Errorf("delete %s: %w", key, err))
 		}
 	}
@@ -513,12 +520,33 @@ func isRejectedKey(key string) bool {
 // returns temporary keys. pruneRejected skips them, and RemoveTemporaries
 // deletes them.
 func (s *Store) keys(ctx context.Context, prefix string) ([]string, error) {
-	objects, listErr := s.bucket.List(&blob.ListOptions{Prefix: prefix}).All(ctx)
-	var keys []string
-	for object := range objects {
-		keys = append(keys, object.Key)
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("list %s: %w", prefix, err)
 	}
-	if err := listErr(); err != nil {
+	wantPrefix := s.prefix + prefix
+	var keys []string
+	err := filepath.WalkDir(s.root, func(path string, entry fs.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(s.root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if !strings.HasPrefix(rel, wantPrefix) {
+			return nil
+		}
+		keys = append(keys, strings.TrimPrefix(rel, s.prefix))
+		return nil
+	})
+	if err != nil {
 		return nil, fmt.Errorf("list %s: %w", prefix, err)
 	}
 	slices.Sort(keys)
