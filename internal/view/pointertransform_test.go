@@ -190,3 +190,49 @@ func (b ebitenBrowser) cursor(client sim.Point) sim.Point {
 func onButton(point sim.Point, control button) bool {
 	return point.X >= control.x && point.X < control.x+control.w && point.Y >= control.y && point.Y < control.y+control.h
 }
+
+// TestControlTransformMatchesBrowserClient verifies that controlTransform
+// places DOM overlays at the exact CSS coordinates where Ebitengine renders
+// logical screen controls, including letterboxed and area-capped WebGL buffers,
+// and falls back cleanly when the WebGL buffer size is unavailable.
+func TestControlTransformMatchesBrowserClient(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name        string
+		window      image.Point
+		deviceScale float64
+		buffer      image.Point
+	}{
+		{name: "full buffer", window: image.Pt(1600, 1000), deviceScale: 1, buffer: image.Pt(1600, 1000)},
+		{name: "full buffer at 2", window: image.Pt(2560, 1440), deviceScale: 2, buffer: image.Pt(5120, 2880)},
+		{name: "area limit", window: image.Pt(4000, 2400), deviceScale: 2, buffer: image.Pt(7436, 4461)},
+		{name: "side limit", window: image.Pt(4200, 1500), deviceScale: 2, buffer: image.Pt(8192, 3000)},
+		{name: "side and area limit", window: image.Pt(4200, 2400), deviceScale: 2, buffer: image.Pt(7524, 4409)},
+		{name: "wide side and area limit", window: image.Pt(5000, 2400), deviceScale: 2, buffer: image.Pt(7524, 4409)},
+		{name: "letterbox on y", window: image.Pt(800, 600), deviceScale: 1, buffer: image.Pt(800, 600)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			screen := image.Pt(1600, 1000)
+			if test.name != "letterbox on y" {
+				game := &Game{}
+				game.layoutFor(layoutInput{outsideWidth: test.window.X, outsideHeight: test.window.Y, deviceScale: test.deviceScale, imageLimit: headlessImageLimit})
+				screen = image.Pt(game.layout.width, game.layout.height)
+			}
+			browser := ebitenBrowser{window: test.window, deviceScale: test.deviceScale, buffer: test.buffer, screen: screen}
+			transform := newControlTransform(sim.Point{X: float64(test.window.X), Y: float64(test.window.Y)}, test.buffer, screen)
+			for _, pt := range []sim.Point{{X: 0, Y: 0}, {X: 120, Y: 48}, {X: float64(screen.X) / 2, Y: float64(screen.Y) / 2}, {X: float64(screen.X), Y: float64(screen.Y)}} {
+				got := transform.apply(pt)
+				want := browser.client(pt)
+				if math.Abs(got.X-want.X) > 1e-9 || math.Abs(got.Y-want.Y) > 1e-9 {
+					t.Errorf("apply(%+v) = %+v, want %+v", pt, got, want)
+				}
+			}
+		})
+	}
+	fallback := newControlTransform(sim.Point{X: 800, Y: 500}, image.Point{}, image.Pt(1600, 1000))
+	if got := fallback.apply(sim.Point{X: 100, Y: 200}); got != (sim.Point{X: 50, Y: 100}) {
+		t.Errorf("fallback apply = %+v, want {50 100}", got)
+	}
+}

@@ -3,10 +3,22 @@
 package view
 
 import (
+	"image"
 	"strconv"
 	"sync"
 	"syscall/js"
+
+	"github.com/dotwaffle/podsim/internal/sim"
 )
+
+const gameCanvasSelector = "canvas:not(.tile-canvas)"
+
+func focusGameCanvas(document js.Value) {
+	canvas := document.Call("querySelector", gameCanvasSelector)
+	if !canvas.IsNull() && !canvas.IsUndefined() {
+		canvas.Call("focus")
+	}
+}
 
 type journeyInputEvent struct {
 	kind, value string
@@ -62,13 +74,13 @@ func (b *browserJourney) initialize() {
 					b.fields[1].Call("focus")
 				} else {
 					field.Call("blur")
-					document.Call("querySelector", "canvas").Call("focus")
+					focusGameCanvas(document)
 				}
 			case "Escape":
 				event.Call("preventDefault")
 				b.enqueue(journeyInputEvent{kind: "cancel", side: side})
 				field.Call("blur")
-				document.Call("querySelector", "canvas").Call("focus")
+				focusGameCanvas(document)
 			}
 		})
 		b.listen(field, "keyup", func(event js.Value) { event.Call("stopPropagation") })
@@ -111,24 +123,32 @@ func (b *browserJourney) update(g *Game) (bool, bool) {
 		}
 	}
 	g.ensureLayout()
-	canvas := js.Global().Get("document").Call("querySelector", "canvas")
-	if canvas.IsNull() {
+	canvas := js.Global().Get("document").Call("querySelector", gameCanvasSelector)
+	if canvas.IsNull() || canvas.IsUndefined() {
 		return len(events) > 0, true
 	}
 	rect := canvas.Call("getBoundingClientRect")
-	sx, sy := rect.Get("width").Float()/float64(g.layout.width), rect.Get("height").Float()/float64(g.layout.height)
+	buffer, _ := readDrawingBuffer()
+	transform := newControlTransform(
+		sim.Point{X: rect.Get("width").Float(), Y: rect.Get("height").Float()},
+		buffer,
+		image.Pt(g.layout.width, g.layout.height),
+	)
+	rectLeft, rectTop := rect.Get("left").Float(), rect.Get("top").Float()
+	fontScale := min(transform.scale.X, transform.scale.Y)
 	active := js.Global().Get("document").Get("activeElement")
 	focused := false
 	controls := g.journeySearchButtons(g.state.Simulation.Demo || !g.connected)
 	for index, field := range b.fields {
 		control := g.layoutButton(controls[index])
+		pos := transform.apply(sim.Point{X: control.x, Y: control.y})
 		style := field.Get("style")
 		pixel := func(value float64) string { return strconv.FormatFloat(value, 'f', 2, 64) + "px" }
-		style.Set("left", pixel(rect.Get("left").Float()+control.x*sx))
-		style.Set("top", pixel(rect.Get("top").Float()+control.y*sy))
-		style.Set("width", pixel(control.w*sx))
-		style.Set("height", pixel(control.h*sy))
-		style.Set("fontSize", pixel(12*g.layout.unit*sx))
+		style.Set("left", pixel(rectLeft+pos.X))
+		style.Set("top", pixel(rectTop+pos.Y))
+		style.Set("width", pixel(control.w*transform.scale.X))
+		style.Set("height", pixel(control.h*transform.scale.Y))
+		style.Set("fontSize", pixel(12*g.layout.unit*fontScale))
 		field.Set("hidden", len(g.network.Stations) == 0)
 		field.Set("disabled", control.disabled)
 		field.Call("setAttribute", "aria-invalid", strconv.FormatBool(g.journeySearch.unresolved[index]))

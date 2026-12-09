@@ -95,4 +95,7 @@ test("game loads tiles before its bridge and focuses only the game canvas", () =
   assert(html.indexOf('id="simulationMap"') < html.indexOf('src="simulation-map.js"'));
   assert(html.indexOf('src="tiles.js"') < html.indexOf('src="simulation-map.js"'));
   assert(html.includes('querySelector("canvas:not(.tile-canvas)")'));
+  const journey = fs.readFileSync(`${__dirname}/../internal/view/journey_input_js.go`, "utf8");
+  assert(journey.includes('"canvas:not(.tile-canvas)"'));
+  assert(!journey.includes('querySelector", "canvas"'));
 });

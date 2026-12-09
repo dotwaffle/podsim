@@ -94,3 +94,40 @@ func bufferRatio(buffer, canvas int) float64 {
 func (t pointerTransform) apply(point sim.Point) sim.Point {
 	return sim.Point{X: point.X*t.scale.X + t.offset.X, Y: point.Y*t.scale.Y + t.offset.Y}
 }
+
+// controlTransform maps logical screen image coordinates to canvas-relative
+// CSS pixels, matching Ebitengine's centered letterbox in the WebGL drawing
+// buffer stretched across the canvas CSS bounding box.
+type controlTransform struct {
+	scale  sim.Point
+	offset sim.Point
+}
+
+// newControlTransform returns the mapping from logical screen coordinates to
+// canvas-relative CSS pixels for a canvas of CSS size rect, WebGL drawing
+// buffer size buffer, and logical screen size screen. When buffer is unknown,
+// it falls back to uniform scaling across rect.
+func newControlTransform(rect sim.Point, buffer, screen image.Point) controlTransform {
+	if rect.X <= 0 || rect.Y <= 0 || screen.X <= 0 || screen.Y <= 0 {
+		return controlTransform{}
+	}
+	if buffer.X <= 0 || buffer.Y <= 0 {
+		return controlTransform{
+			scale: sim.Point{X: rect.X / float64(screen.X), Y: rect.Y / float64(screen.Y)},
+		}
+	}
+	buf := sim.Point{X: float64(buffer.X), Y: float64(buffer.Y)}
+	scr := sim.Point{X: float64(screen.X), Y: float64(screen.Y)}
+	scale := min(buf.X/scr.X, buf.Y/scr.Y)
+	letterbox := sim.Point{X: (buf.X - scr.X*scale) / 2, Y: (buf.Y - scr.Y*scale) / 2}
+	factor := sim.Point{X: rect.X / buf.X, Y: rect.Y / buf.Y}
+	return controlTransform{
+		scale:  sim.Point{X: scale * factor.X, Y: scale * factor.Y},
+		offset: sim.Point{X: letterbox.X * factor.X, Y: letterbox.Y * factor.Y},
+	}
+}
+
+// apply returns the canvas-relative CSS position for a screen image point.
+func (t controlTransform) apply(point sim.Point) sim.Point {
+	return sim.Point{X: point.X*t.scale.X + t.offset.X, Y: point.Y*t.scale.Y + t.offset.Y}
+}
